@@ -1,0 +1,11 @@
+{
+  "appId": "iq.ftth.maintenance",
+  "appName": "صيانة FTTH",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

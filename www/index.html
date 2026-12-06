@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B5E66">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>أداة الصيانة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --teal:#0B5E66; --teal-2:#0E727C; --teal-soft:#E3F0F1;
+  --ink:#0F1B2D; --muted:#4A5568; --line:#E1E6EB; --line-2:#EEF1F4; --field:#C9D1DA;
+  --bg:#F3F5F7; --card:#FFFFFF; --warn-bg:#FDEEE3; --warn-line:#F0C3A0; --warn-ink:#6B2C04;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',Tahoma,'Segoe UI',sans-serif;-webkit-text-size-adjust:100%}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+#app{max-width:520px;margin:0 auto;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.wrap{padding:18px 18px 28px;display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{margin:0;font-size:21px;font-weight:700;flex:1;min-width:0}
+.icon-btn{width:44px;height:44px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer}
+.icon-btn.solid{background:var(--teal);border-color:var(--teal)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.pad{padding:16px 18px}
+.sec-title{margin:0;padding:14px 18px 8px;font-size:15px;font-weight:700;color:var(--teal)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 18px;border-top:1px solid var(--line-2);font-size:15px;min-height:46px}
+.row .k{color:var(--muted)}
+.row .v{font-weight:500;text-align:left}
+.btn{height:50px;border-radius:12px;border:1px solid var(--teal);background:var(--teal);color:#fff;font-size:16px;font-weight:600;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:var(--card);color:var(--teal)}
+.btn.small{height:40px;font-size:14px;padding:0 12px;border-radius:10px}
+.btn.plain{background:var(--card);border-color:var(--field);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.block{width:100%}
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{font-size:14px;font-weight:600}
+.input{height:50px;border-radius:12px;border:1px solid var(--field);background:#fff;padding:0 14px;font-size:16px;width:100%}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:0 14px;height:50px;border:1px solid var(--field)}
+.search input{flex:1;border:none;outline:none;font-size:16px;background:transparent;color:#000;caret-color:#000;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.pill{height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--field);background:#fff;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.list a,.list .li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 16px;min-height:58px;border-bottom:1px solid var(--line-2)}
+.list a:last-child,.list .li:last-child{border-bottom:none}
+.nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:13px;color:var(--muted)}
+.col{display:flex;flex-direction:column;min-width:0}
+.rx{font-size:16px;font-weight:700;min-width:58px;text-align:left;direction:ltr}
+.note{font-size:13px;color:var(--muted);line-height:1.6}
+.alert{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--warn-ink);line-height:1.7}
+.info{background:var(--teal-soft);border:1px solid #BFDDE0;border-radius:14px;padding:12px 14px;font-size:14px;color:#063B40;line-height:1.7}
+.err{background:#FDE8E8;border:1px solid #F3B4B4;color:#7A1414;border-radius:12px;padding:10px 14px;font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:100px;cursor:pointer}
+.tile span{font-size:16px;font-weight:600}
+.tile.off{background:#EEF1F4;border-style:dashed;cursor:default}
+.tile.off span{color:var(--muted)}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:22px}
+.hero{background:var(--teal);color:#fff;padding:26px 18px 22px;border-radius:0 0 24px 24px;display:flex;flex-direction:column;gap:16px;padding-top:calc(26px + env(safe-area-inset-top,0px))}
+.hero .hi{font-size:14px;color:#CDE7EA}
+.hero .who{font-size:21px;font-weight:700}
+.hero .icon-btn{background:var(--teal-2);border-color:var(--teal-2)}
+.hero .search{border:none}
+.big{font-size:44px;font-weight:700;line-height:1;direction:ltr}
+.scale{height:10px;border-radius:999px;display:grid;grid-template-columns:5fr 4fr 3fr 2fr 3fr;overflow:hidden;direction:ltr}
+.marker{position:relative;height:12px;direction:ltr}
+.marker i{position:absolute;top:0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--ink);transform:translateX(-7px)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);direction:ltr}
+.g-hi{background:#FCE3D2;color:#7A3306}.g-ex{background:#DDF1E6;color:#145C37}.g-good{background:#E6F3EA;color:#1D5E3A}
+.g-ok{background:#FCEBC8;color:#7A4B0E}.g-weak{background:#FBDCC8;color:#8A3405}.g-bad{background:#F9D2D2;color:#861B1B}.g-off{background:#E6E9ED;color:#3A4452}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.spin{width:22px;height:22px;border:3px solid var(--teal-soft);border-top-color:var(--teal);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.loading{display:flex;align-items:center;gap:12px;justify-content:center;padding:28px;color:var(--muted)}
+.center{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:28px}
+.logo{width:68px;height:68px;border-radius:20px;background:var(--teal);display:flex;align-items:center;justify-content:center;margin:0 auto}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:9;max-width:90%}
+table.log{width:100%;border-collapse:collapse;font-size:13px}
+table.log td{padding:8px 12px;border-top:1px solid var(--line-2);vertical-align:top}
+.hscroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading"><div class="spin"></div>جاري التحميل…</div></div>
+<script src="backend.js"></script>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const app = $('#app');
+const S = { me: null, setup: false, status: null };
+
+const ICON = {
+  back: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F1B2D" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>',
+  chev: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A6573" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>',
+  search: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5A6573" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  refresh: c => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>`,
+  gear: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  out: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17-5-5 5-5"/><path d="M11 12h10"/></svg>',
+  copy: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
+  wifi: '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M2 9a14.5 14.5 0 0 1 20 0"/></svg>',
+  card: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B5E66" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0"/><path d="M15 10h3"/><path d="M15 14h3"/></svg>',
+  bars: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0B5E66" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V14"/><path d="M10 20V9"/><path d="M16 20V12"/><path d="M22 20V5"/></svg>',
+  off: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B4530A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 20 20"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 4.4-2.4"/><path d="M14.6 10.1A10 10 0 0 1 19 12.5"/><circle cx="12" cy="19.5" r="1"/></svg>',
+  phone: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+  wa: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B5E66" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+  ticket: '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5A6573" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>'
+};
+
+const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '964' + d.slice(1); return d; };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const enc = encodeURIComponent;
+
+async function api(p, opt = {}) {
+  if (window.LocalApi) {   // نسخة الجوال (APK): لا يوجد خادم، المنطق داخل backend.js
+    const r = await window.LocalApi.call(p, opt);
+    if (r.status >= 400) throw new Error((r.json && r.json.error) || ('خطأ ' + r.status));
+    return r.json;
+  }
+  const r = await fetch(p, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opt });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && !p.startsWith('/api/login')) { S.me = null; render(); throw new Error(j.error || 'سجّل الدخول'); }
+  if (!r.ok) throw new Error(j.error || ('خطأ ' + r.status));
+  return j;
+}
+const post = (p, body) => api(p, { method: 'POST', body: JSON.stringify(body || {}) });
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; t.setAttribute('role', 'status');
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+
+function copyText(text) {
+  const done = () => toast('تم النسخ');
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done); return; }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('تعذّر النسخ'); }
+  ta.remove();
+}
+
+function grade(rx, st) {
+  if (rx == null || (st && !/^(up|online)$/i.test(st))) return { label: 'غير متصل', cls: 'g-off' };
+  if (rx >= -8) return { label: 'عالٍ جداً', cls: 'g-hi' };
+  if (rx >= -20) return { label: 'ممتاز', cls: 'g-ex' };
+  if (rx >= -24) return { label: 'جيد', cls: 'g-good' };
+  if (rx >= -27) return { label: 'مقبول', cls: 'g-ok' };
+  if (rx >= -29) return { label: 'ضعيف', cls: 'g-weak' };
+  return { label: 'ضعيف جداً', cls: 'g-bad' };
+}
+const fmtRx = rx => rx == null ? '—' : Number(rx).toFixed(2);
+const statusAr = s => ({ active: 'فعّال', expired: 'منتهي' }[(s || '').toLowerCase()] || s || '—');
+const statusCls = s => (s || '').toLowerCase() === 'expired' ? 'g-bad' : 'g-ex';
+const can = p => S.me && S.me.perms.includes(p);
+const loading = msg => `<div class="loading"><div class="spin"></div>${esc(msg || 'جاري التحميل…')}</div>`;
+const errBox = e => `<div class="err" role="alert">${esc(e.message || e)}</div>`;
+
+function topBar(title, backTo, extra) {
+  return `<div class="bar"><a class="icon-btn" href="${backTo || '#/'}" aria-label="رجوع">${ICON.back}</a><h1>${esc(title)}</h1>${extra || ''}</div>`;
+}
+
+/* ───────── auth screens ───────── */
+function viewSetup() {
+  app.innerHTML = `<div class="center">
+    <div style="text-align:center;display:flex;flex-direction:column;gap:12px"><div class="logo">${ICON.wifi}</div>
+    <h1 style="margin:0;font-size:24px">إعداد أول مرة</h1><p class="note" style="margin:0">أنشئ حساب المدير. هذا الحساب خاص بالتطبيق وليس حساب اللوحة.</p></div>
+    <form id="f" style="display:flex;flex-direction:column;gap:16px">
+      <div class="field"><label for="u">اسم المدير</label><input class="input" id="u" autocomplete="username" required></div>
+      <div class="field"><label for="p">كلمة المرور (6 أحرف على الأقل)</label><input class="input" id="p" type="password" autocomplete="new-password" required></div>
+      <div id="e"></div><button class="btn block">إنشاء الحساب</button></form></div>`;
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault();
+    try { await post('/api/setup', { username: $('#u').value, password: $('#p').value }); await boot(); location.hash = '#/admin'; }
+    catch (e) { $('#e').innerHTML = errBox(e); }
+  };
+}
+
+function viewLogin() {
+  app.innerHTML = `<div class="center">
+    <div style="text-align:center;display:flex;flex-direction:column;gap:12px"><div class="logo">${ICON.wifi}</div>
+    <h1 style="margin:0;font-size:24px">أداة الصيانة</h1></div>
+    <form id="f" style="display:flex;flex-direction:column;gap:16px">
+      <div class="field"><label for="u">اسم المستخدم</label><input class="input" id="u" autocomplete="username" required></div>
+      <div class="field"><label for="p">كلمة المرور</label><input class="input" id="p" type="password" autocomplete="current-password" required></div>
+      <div id="e"></div><button class="btn block">دخول</button></form></div>`;
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault();
+    try { await post('/api/login', { username: $('#u').value, password: $('#p').value }); await boot(); }
+    catch (e) { $('#e').innerHTML = errBox(e); }
+  };
+}
+
+/* ───────── home ───────── */
+function subRow(r) {
+  const g = r.rx != null ? grade(r.rx, 'up') : null;
+  return `<a href="#/sub/${enc(r.username)}"><div class="col"><span class="nm">${esc(r.name || '—')}</span>
+    <span class="sub"><span class="ltr">${esc(r.username)}</span>${r.fat ? ' · <span class="ltr">' + esc(r.fat) + '</span>' : ''}</span></div>
+    <div style="display:flex;align-items:center;gap:8px">${g ? `<span class="rx">${fmtRx(r.rx)}</span>` : `<span class="chip ${statusCls(r.status)}">${esc(statusAr(r.status))}</span>`}${ICON.chev}</div></a>`;
+}
+function fatChip(f) {
+  return `<a class="pill" href="#/fat/${enc(f.fdt)}/${enc(f.fat)}"><span class="ltr" style="font-weight:600">${esc(f.fat)}</span><span class="sub">${esc(f.fdt)} · ${f.count}</span></a>`;
+}
+
+async function viewHome() {
+  app.innerHTML = `<div class="hero">
+    <div class="bar" style="justify-content:space-between">
+      <div class="col"><span class="hi">مرحباً</span><span class="who">${esc(S.me.name)}</span></div>
+      <div style="display:flex;gap:8px">${can('manage') ? `<a class="icon-btn" href="#/admin" aria-label="الإدارة">${ICON.gear}</a>` : ''}
+      <button class="icon-btn" id="lo" aria-label="تسجيل خروج">${ICON.out}</button></div></div>
+    <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden">بحث</label>
+    <div class="search">${ICON.search}<input id="q" placeholder="يوزر، اسم مشترك، أو رقم فات" autocomplete="off"></div></div>
+    <div class="wrap" id="body"></div>`;
+  $('#lo').onclick = async () => { await post('/api/logout'); S.me = null; render(); };
+  const body = $('#body');
+  const home = () => {
+    const st = S.status || {};
+    body.innerHTML = `${!st.panel ? `<div class="alert">${can('manage') ? 'اللوحة غير مربوطة. افتح <a href="#/admin" style="text-decoration:underline">الإدارة</a> واربط حساب اللوحة.' : 'اللوحة غير مربوطة حالياً. أخبر المدير.'}</div>` : ''}
+      <div class="grid2">
+        <a class="tile" href="#/fat">${ICON.bars}<span>بور الفات</span></a>
+        <a class="tile" href="#/offline">${ICON.off}<span>غير المتصلين</span></a>
+        <a class="tile" href="#" id="focusq">${ICON.card}<span>بطاقة المشترك</span></a>
+        <div class="tile off">${ICON.ticket}<span>التذاكر · لاحقاً</span></div>
+      </div>
+      <h2 style="margin:6px 0 0;font-size:16px;color:var(--muted)">قوائم المشتركين</h2>
+      <div class="card list">
+        <a href="#/list/active"><span>الفعّالون</span>${ICON.chev}</a>
+        <a href="#/list/expiring"><span>تنتهي خلال 7 أيام</span>${ICON.chev}</a>
+        <a href="#/list/expired"><span>المنتهية اشتراكاتهم</span>${ICON.chev}</a>
+        <a href="#/list/suspended"><span>الموقوفون</span>${ICON.chev}</a>
+      </div>
+      <p class="note" style="margin:0">${esc(st.subs || 0)} مشترك · فاتات معروفة لـ ${esc(st.fats || 0)} · ${esc(st.sync_msg || '')}</p>`;
+    $('#focusq').onclick = e => { e.preventDefault(); $('#q').focus(); };
+  };
+  home();
+  let timer;
+  $('#q').oninput = e => {
+    clearTimeout(timer);
+    const q = e.target.value.trim();
+    if (!q) return home();
+    timer = setTimeout(async () => {
+      body.innerHTML = loading('بحث…');
+      try {
+        const r = await api('/api/search?q=' + enc(q));
+        if (e.target.value.trim() !== q) return;
+        body.innerHTML = (r.fats.length ? `<h2 style="margin:0;font-size:15px;color:var(--muted)">فاتات</h2><div class="chips">${r.fats.map(fatChip).join('')}</div>` : '')
+          + (r.subs.length ? `<h2 style="margin:4px 0 0;font-size:15px;color:var(--muted)">مشتركون</h2><div class="card list">${r.subs.map(subRow).join('')}</div>` : '')
+          + (!r.fats.length && !r.subs.length ? '<p class="note">لا توجد نتائج.</p>' : '');
+      } catch (err) { body.innerHTML = errBox(err); }
+    }, 300);
+  };
+}
+
+/* ───────── subscriber card ───────── */
+function powerBlock(d) {
+  const g = grade(d.rx, d.ont_status);
+  const up = g.cls !== 'g-off';
+  const pos = d.rx == null ? null : Math.max(0, Math.min(100, ((-15 - d.rx) / 17) * 100));
+  return `<div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:15px;font-weight:600;color:var(--muted)">البور</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:${up ? '#145C37' : '#3A4452'}"><span class="dot" style="background:${up ? '#1E8A52' : '#8A94A3'}"></span>${up ? 'الجهاز متصل' : 'الجهاز غير متصل'} (${esc(d.ont_status || '—')})</span></div>
+    <div style="display:flex;align-items:baseline;gap:8px"><span class="big">${fmtRx(d.rx)}</span><span style="color:var(--muted)">dBm</span>
+      <span class="chip ${g.cls}" style="margin-inline-start:auto;font-size:14px">${g.label}</span></div>
+    ${pos != null ? `<div style="display:flex;flex-direction:column;gap:6px"><div class="scale"><span style="background:#6BBF8E"></span><span style="background:#A7D8B9"></span><span style="background:#F2CF7E"></span><span style="background:#F0A070"></span><span style="background:#D9534F"></span></div>
+      <div class="marker"><i style="left:${pos}%"></i></div><div class="ticks"><span>-15</span><span>-20</span><span>-24</span><span>-27</span><span>-29</span><span>-32</span></div></div>` : ''}
+    <span class="note">آخر قراءة: <span class="ltr">${esc(d.rx_at || '—')}</span></span>`;
+}
+
+async function viewSub(u) {
+  app.innerHTML = `<div class="wrap">${topBar('بطاقة المشترك', history.length > 1 ? 'javascript:history.back()' : '#/')}${loading('جاري قراءة البور…')}</div>`;
+  let d;
+  try { d = await api('/api/sub?u=' + enc(u)); }
+  catch (e) { app.innerHTML = `<div class="wrap">${topBar('بطاقة المشترك', '#/')}${errBox(e)}</div>`; return; }
+  const days = d.days == null ? '—' : (d.days < 0 ? `انتهى منذ ${-d.days} يوم` : `${d.days} يوم`);
+  app.innerHTML = `<div class="wrap">${topBar('بطاقة المشترك', 'javascript:history.back()')}
+    <div class="card pad" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="col"><span style="font-size:20px;font-weight:700">${esc(d.name || '—')}</span><span class="sub ltr" style="text-align:right">${esc(d.username)}</span></div>
+        <span class="chip ${statusCls(d.status)}">${esc(statusAr(d.status))}</span></div>
+      <div class="chips">${d.suspended ? `<span class="chip g-weak">موقوف${d.suspension ? ': ' + esc(d.suspension) : ''}</span>` : '<span class="chip g-off">غير موقوف</span>'}
+        ${d.session ? '<span class="chip" style="background:var(--teal-soft);color:var(--teal)">جلسة إنترنت فعّالة</span>' : '<span class="chip g-off">لا توجد جلسة</span>'}</div>
+      ${d.phone ? `<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line-2);padding-top:10px">
+        <span class="ltr" style="font-size:17px;font-weight:600">${esc(d.phone)}</span>
+        <div style="display:flex;gap:8px"><a class="icon-btn solid" href="tel:${esc(d.phone)}" aria-label="اتصال">${ICON.phone}</a>
+        <a class="icon-btn" href="https://wa.me/${esc(waNum(d.phone))}" target="_blank" rel="noopener" aria-label="واتساب">${ICON.wa}</a>
+        <button class="icon-btn" aria-label="نسخ الرقم" data-copy="${esc(d.phone)}">${ICON.copy}</button></div></div>`
+      : '<div class="note" style="border-top:1px solid var(--line-2);padding-top:10px">لا يوجد رقم هاتف مسجّل</div>'}
+    </div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:14px" id="pw">${powerBlock(d)}</div>
+    <button class="btn" id="rp">${ICON.refresh('#FFFFFF')} تحديث البور</button>
+    <div class="card"><h2 class="sec-title">الاشتراك</h2>
+      <div class="row"><span class="k">الباقة</span><span class="v">${esc(d.plan || '—')}</span></div>
+      <div class="row"><span class="k">من</span><span class="v ltr">${esc((d.started || '').slice(0, 10) || '—')}</span></div>
+      <div class="row"><span class="k">إلى</span><span class="v ltr">${esc((d.expires || '').slice(0, 10) || '—')}</span></div>
+      <div class="row"><span class="k">المتبقي</span><span class="v">${esc(days)}</span></div>
+      <div class="row"><span class="k">التجديد التلقائي</span><span class="v">${d.auto_renew ? 'نعم' : 'لا'}</span></div>
+      <div class="row"><span class="k">رقم الاشتراك</span><span class="v ltr">${esc(d.sid)}</span></div>
+    </div>
+    <div class="card"><h2 class="sec-title">الفات</h2>
+      <div class="row" style="padding-bottom:14px">
+        ${d.fat ? `<a href="#/fat/${enc(d.fdt || '')}/${enc(d.fat)}" style="font-size:20px;font-weight:700;color:var(--teal);display:flex;align-items:center;gap:6px"><span class="ltr">${esc(d.fat)}</span>${ICON.chev}</a>` : '<span class="v">—</span>'}
+        ${can('change_fat') ? `<button class="btn ghost small" id="cf" ${d.fat_locked ? 'disabled title="اللوحة تمنع التعديل"' : ''}>تغيير الفات</button>` : ''}</div>
+    </div>
+    <div class="card"><h2 class="sec-title">الجهاز (ONT)</h2>
+      <div class="row"><span class="k">النوع</span><span class="v">${esc(d.vendor || '—')}</span></div>
+      <div class="row"><span class="k">السيريال</span><span class="v ltr">${esc(d.serial || '—')}</span></div>
+      <div class="row"><span class="k">اسم المستخدم</span><span style="display:flex;align-items:center;gap:8px"><span class="v ltr">${esc(d.ont_user || '—')}</span>
+        ${d.ont_user ? `<button class="icon-btn" style="width:40px;height:40px" aria-label="نسخ اسم المستخدم" data-copy="${esc(d.ont_user)}">${ICON.copy}</button>` : ''}</span></div>
+      ${d.ont_password != null ? `<div class="row"><span class="k">كلمة المرور</span><span style="display:flex;align-items:center;gap:8px">
+        <span class="v ltr" id="pwv">••••</span><button class="btn plain small" id="show">إظهار</button>
+        <button class="icon-btn" style="width:40px;height:40px" aria-label="نسخ كلمة المرور" data-copy="${esc(d.ont_password)}">${ICON.copy}</button></span></div>` : ''}
+      ${can('restart_ont') ? `<div class="row"><span class="k">قطع الاتصال<br><span class="note" style="font-size:12px">يعود الاتصال تلقائياً بعد ثوانٍ</span></span><button class="btn plain small" id="dc" ${d.session ? '' : 'disabled title="لا توجد جلسة متصلة"'}>قطع</button></div>` : ''}
+    </div>
+    <div class="card"><h2 class="sec-title">الحساب</h2>
+      <div class="row"><span class="k">رقم الزبون</span><span class="v ltr">${esc(d.customer_id || '—')}</span></div>
+      ${can('manage') && d.acct_user ? `<div class="row"><span class="k">حساب اللوحة</span><span class="v ltr">${esc(d.acct_user)}</span></div>` : ''}</div>
+    ${can('renew') ? `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:15px;color:var(--teal)">إجراءات الاشتراك</h2>
+      <div class="grid2"><button class="btn small" disabled>تجديد</button><button class="btn ghost small" disabled>تمديد</button>
+      <button class="btn ghost small" disabled>تغيير الباقة</button><button class="btn plain small" disabled>تعليق</button></div>
+      <span class="note">ستُفعَّل بعد التقاط طلباتها من اللوحة.</span></div>` : ''}
+  </div>`;
+  $$('[data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
+  const cf = $('#cf'); if (cf) cf.onclick = () => changeFatSheet(d);
+  const dc = $('#dc'); if (dc) dc.onclick = async () => {
+    if (!confirm(`قطع اتصال ${d.name || d.username}؟ سيعود الاتصال تلقائياً بعد ثوانٍ.`)) return;
+    dc.disabled = true; dc.textContent = 'جاري القطع…';
+    try { await post('/api/disconnect', { u: d.username }); toast('تم قطع الاتصال'); d.session = false; dc.textContent = 'تم'; }
+    catch (e) { toast(e.message); dc.disabled = false; dc.textContent = 'قطع'; }
+  };
+  const sh = $('#show');
+  if (sh) sh.onclick = () => { const v = $('#pwv'); const hidden = v.textContent === '••••'; v.textContent = hidden ? d.ont_password : '••••'; sh.textContent = hidden ? 'إخفاء' : 'إظهار'; };
+  $('#rp').onclick = async () => {
+    const b = $('#rp'); b.disabled = true; b.textContent = 'جاري القراءة…';
+    try { const p = await api('/api/power?u=' + enc(d.username)); Object.assign(d, p); $('#pw').innerHTML = powerBlock(d); toast('تم تحديث البور'); }
+    catch (e) { toast(e.message); }
+    b.disabled = false; b.innerHTML = ICON.refresh('#FFFFFF') + ' تحديث البور';
+  };
+}
+
+/* ───────── تغيير الفات ───────── */
+async function changeFatSheet(d) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center';
+  ov.innerHTML = `<div class="card pad" style="width:100%;max-width:520px;border-radius:18px 18px 0 0;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto">
+    <h2 style="margin:0;font-size:17px">تغيير فات ${esc(d.name || d.username)}</h2>
+    <div class="note">الحالي: <b class="ltr">${esc(d.fdt || '—')} / ${esc(d.fat || '—')}</b></div>
+    <div id="cfb"><p class="note">جاري تحميل القوائم…</p></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.onclick = e => { if (e.target === ov && !ov.dataset.busy) close(); };
+  const box = ov.querySelector('#cfb');
+  let o;
+  try { o = await api(`/api/fat_options?u=${enc(d.username)}`); }
+  catch (e) { box.innerHTML = `<p class="note" style="color:var(--bad,#b3261e)">${esc(e.message)}</p><button class="btn plain" id="cx">إغلاق</button>`; box.querySelector('#cx').onclick = close; return; }
+  const opts = (l, sel) => l.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  box.innerHTML = `<div class="field"><label for="cfd">FDT</label><select class="input" id="cfd">${opts(o.fdts, o.fdt_id)}</select></div>
+    <div class="field"><label for="cft">FAT</label><select class="input" id="cft">${opts(o.fats, o.fat_id)}</select></div>
+    <p class="note" id="cfm">الحفظ في اللوحة بطيء وقد يستغرق حتى دقيقتين. لا تغلق الصفحة أثناءه.</p>
+    <div class="grid2"><button class="btn" id="cfs">حفظ</button><button class="btn plain" id="cfc">إلغاء</button></div>`;
+  const fd = box.querySelector('#cfd'), ft = box.querySelector('#cft'), sv = box.querySelector('#cfs'), m = box.querySelector('#cfm');
+  box.querySelector('#cfc').onclick = close;
+  fd.onchange = async () => {
+    ft.innerHTML = '<option>…</option>'; sv.disabled = true;
+    try { const r = await api(`/api/fat_options?u=${enc(d.username)}&fdt=${enc(fd.value)}`); ft.innerHTML = opts(r.fats, r.fat_id); }
+    catch (e) { m.textContent = e.message; }
+    sv.disabled = false;
+  };
+  sv.onclick = async () => {
+    const fatName = ft.options[ft.selectedIndex]?.text, fdtName = fd.options[fd.selectedIndex]?.text;
+    if (!confirm(`تغيير فات ${d.name || d.username} إلى ${fdtName} / ${fatName}؟`)) return;
+    ov.dataset.busy = '1'; sv.disabled = true; sv.textContent = 'جاري الحفظ…'; m.textContent = 'ننتظر اللوحة…';
+    try {
+      const r = await post('/api/change_fat', { u: d.username, fdt: fd.value, fat: ft.value });
+      d.fat = r.fat; d.fdt = r.fdt; d.fat_id = ft.value; d.fdt_id = fd.value;
+      toast(r.ok ? `تم: ${r.old} ← ${r.fat}` : 'أُرسل الطلب، تحقق من الفات');
+      close(); render();
+    } catch (e) { delete ov.dataset.busy; sv.disabled = false; sv.textContent = 'حفظ'; m.textContent = e.message; }
+  };
+}
+
+/* ───────── FAT ───────── */
+function viewFatSearch() {
+  app.innerHTML = `<div class="wrap">${topBar('بور الفات', '#/')}
+    <div class="field"><label for="fq">ابحث عن فات</label>
+    <div class="search" style="border:2px solid var(--teal)">${ICON.search}<input id="fq" placeholder="رقم الفات أو اسم الـ FDT" autocomplete="off" inputmode="search"></div></div>
+    <div id="res"><p class="note">اكتب رقم الفات، مثل 22.</p></div></div>`;
+  let timer;
+  $('#fq').focus();
+  $('#fq').oninput = e => {
+    clearTimeout(timer);
+    const q = e.target.value.trim();
+    if (!q) { $('#res').innerHTML = '<p class="note">اكتب رقم الفات، مثل 22.</p>'; return; }
+    timer = setTimeout(async () => {
+      try {
+        const r = await api('/api/search?q=' + enc(q));
+        $('#res').innerHTML = r.fats.length ? `<div class="card list">${r.fats.map(f => `<a href="#/fat/${enc(f.fdt)}/${enc(f.fat)}">
+          <div class="col"><span class="nm ltr" style="text-align:right">${esc(f.fat)}</span><span class="sub ltr" style="text-align:right">${esc(f.fdt || '—')}</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span class="sub">${f.count} مشترك</span>${ICON.chev}</div></a>`).join('')}</div>`
+          : '<p class="note">لا يوجد فات مطابق. إن كانت المزامنة جارية، انتظر قليلاً.</p>';
+      } catch (err) { $('#res').innerHTML = errBox(err); }
+    }, 250);
+  };
+}
+
+async function viewFat(fdt, fat) {
+  const load = async () => {
+    app.innerHTML = `<div class="wrap">${topBar(fat, '#/fat')}<p class="sub ltr" style="margin:0;text-align:right">${esc(fdt)}</p>${loading('جاري قراءة بور مشتركي الفات…')}</div>`;
+    let r;
+    try { r = await api(`/api/fat?fdt=${enc(fdt)}&fat=${enc(fat)}`); }
+    catch (e) { app.innerHTML = `<div class="wrap">${topBar(fat, '#/fat')}${errBox(e)}</div>`; return; }
+    app.innerHTML = `<div class="wrap">${topBar(fat, '#/fat', `<button class="icon-btn solid" id="again" aria-label="إعادة القراءة">${ICON.refresh('#FFFFFF')}</button>`)}
+      <p class="sub ltr" style="margin:-6px 0 0;text-align:right">${esc(fdt)}</p>
+      <div class="grid3">
+        <div class="stat"><span class="sub">متصل</span><b>${r.online} / ${r.total}</b></div>
+        <div class="stat"><span class="sub">معدل البور</span><b class="ltr" style="text-align:right">${fmtRx(r.avg)}</b></div>
+        <div class="stat"><span class="sub">ضعيف</span><b style="color:${r.weak ? '#9A3F06' : 'inherit'}">${r.weak}</b></div></div>
+      <div class="card list">${r.rows.map(x => { const g = grade(x.rx, x.ont_status); return `<a href="#/sub/${enc(x.username)}">
+        <div class="col"><span class="nm">${esc(x.name || '—')}</span><span class="sub ltr" style="text-align:right">${esc(x.username)}</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><span class="chip ${g.cls}">${x.error ? 'خطأ' : g.label}</span><span class="rx">${fmtRx(x.rx)}</span>${ICON.chev}</div></a>`; }).join('') || '<div class="li"><span class="note">لا يوجد مشتركون على هذا الفات.</span></div>'}</div>
+      <p class="note" style="margin:0">مرتبة من الأضعف إلى الأقوى. اضغط على أي مشترك لعرض بطاقته.</p></div>`;
+    $('#again').onclick = load;
+  };
+  load();
+}
+
+/* ───────── offline ───────── */
+async function viewOffline() {
+  app.innerHTML = `<div class="wrap">${topBar('غير المتصلين', '#/')}${loading()}</div>`;
+  let r;
+  try { r = await api('/api/offline'); } catch (e) { app.innerHTML = `<div class="wrap">${topBar('غير المتصلين', '#/')}${errBox(e)}</div>`; return; }
+  const outages = r.groups.filter(g => g.outage);
+  app.innerHTML = `<div class="wrap">${topBar('غير المتصلين', '#/', `<button class="icon-btn solid" id="sy" aria-label="تحديث">${ICON.refresh('#FFFFFF')}</button>`)}
+    <p class="note" style="margin:0">المشتركون الفعّالون بدون جلسة إنترنت، حسب آخر مزامنة: <span class="ltr">${esc(r.at || '—')}</span></p>
+    ${outages.map(g => `<div class="alert"><b>فات كامل منقطع:</b> كل مشتركي <span class="ltr"><b>${esc(g.fat)}</b></span> (${g.total}) بدون اتصال. العطل غالباً في الفات أو الكيبل المغذّي.</div>`).join('')}
+    ${r.groups.map(g => `<div class="card" style="overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#F7F9FA;border-bottom:1px solid var(--line-2)">
+        ${g.fat !== 'بدون فات' ? `<a href="#/fat/${enc(g.fdt)}/${enc(g.fat)}" style="font-weight:700;color:var(--teal)" class="ltr">${esc(g.fat)}</a>` : `<span style="font-weight:700">${esc(g.fat)}</span>`}
+        <span class="sub">${g.offline} من ${g.total}</span></div>
+      <div class="list">${g.rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
+        <span class="sub"><span class="ltr">${esc(x.username)}</span> · آخر بور: <span class="ltr">${fmtRx(x.rx)}</span></span></div>${ICON.chev}</a>`).join('')}</div></div>`).join('') || '<div class="info">لا يوجد مشتركون غير متصلين.</div>'}
+  </div>`;
+  $('#sy').onclick = async () => { await post('/api/sync'); toast('بدأت المزامنة، أعد فتح الصفحة بعد دقيقة'); };
+}
+
+/* ───────── lists ───────── */
+const LISTS = { active: 'الفعّالون', expiring: 'تنتهي خلال 7 أيام', expired: 'المنتهية اشتراكاتهم', suspended: 'الموقوفون' };
+async function viewList(kind) {
+  const title = LISTS[kind] || 'قائمة';
+  app.innerHTML = `<div class="wrap">${topBar(title, '#/')}${loading()}</div>`;
+  try {
+    const r = await api('/api/list?kind=' + enc(kind));
+    app.innerHTML = `<div class="wrap">${topBar(title, '#/')}<p class="note" style="margin:0">${r.rows.length} مشترك</p>
+      <div class="card list">${r.rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
+        <span class="sub"><span class="ltr">${esc(x.username)}</span> · ${x.days == null ? '' : (x.days < 0 ? 'انتهى منذ ' + (-x.days) + ' يوم' : 'باقي ' + x.days + ' يوم')}</span></div>${ICON.chev}</a>`).join('') || '<div class="li"><span class="note">القائمة فارغة.</span></div>'}</div></div>`;
+  } catch (e) { app.innerHTML = `<div class="wrap">${topBar(title, '#/')}${errBox(e)}</div>`; }
+}
+
+/* ───────── admin ───────── */
+async function viewAdmin() {
+  if (!can('manage')) { location.hash = '#/'; return; }
+  app.innerHTML = `<div class="wrap">${topBar('الإدارة', '#/')}${loading()}</div>`;
+  let st, us, lg;
+  try { [st, us, lg] = await Promise.all([api('/api/status'), api('/api/users'), api('/api/log')]); }
+  catch (e) { app.innerHTML = `<div class="wrap">${topBar('الإدارة', '#/')}${errBox(e)}</div>`; return; }
+  S.status = st;
+  app.innerHTML = `<div class="wrap">${topBar('الإدارة', '#/')}
+    ${(st.accounts || []).map(a => `<div class="card"><h2 class="sec-title">حساب لوحة FTTH ${a.slot}</h2>
+      ${a.connected ? `<div class="row"><span class="k">مربوط بحساب</span><span class="v ltr">${esc(a.user)}</span></div>
+        <div class="row"><span class="k">المشتركون</span><span class="v">${esc(a.subs)}</span></div>
+        <div class="row"><button class="btn small" data-syn="1">مزامنة الآن</button><button class="btn plain small" data-dis="${esc(a.slot)}">فصل الحساب</button></div>`
+      : `<form class="pf pad" data-slot="${esc(a.slot)}" style="display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line-2)">
+        ${a.error ? `<div class="alert">${esc(a.error)}</div>` : ''}
+        <p class="note" style="margin:0">${a.slot === '1' ? '' : 'حساب إضافي اختياري. '}تدخل كلمة مرور اللوحة هنا مرة واحدة. لا تُحفظ، ويُحفظ رمز الجلسة فقط على هذا الحاسوب.</p>
+        <div class="field"><label>اسم مستخدم اللوحة</label><input class="input pu" autocomplete="off" required></div>
+        <div class="field"><label>كلمة مرور اللوحة</label><input class="input pp" type="password" autocomplete="off" required></div>
+        <div class="pe"></div><button class="btn">ربط</button></form>`}
+    </div>`).join('')}
+    ${st.syncing || st.sync_msg ? `<p class="note">${esc(st.sync_msg || '')}</p>` : ''}
+    ${window.LocalApi ? '' : `    <div class="card"><h2 class="sec-title">المستخدمون</h2>
+      <div class="list" style="border-top:1px solid var(--line-2)">${us.users.map(u => `<div class="li"><div class="col"><span class="nm">${esc(u.name)}</span>
+        <span class="sub">${u.role === 'admin' ? 'مدير' : 'فني'} · ${u.active ? 'فعّال' : '<b style="color:#861B1B">معطّل</b>'}</span></div>
+        ${u.name !== S.me.name ? `<div style="display:flex;gap:6px"><button class="btn plain small" data-pw="${esc(u.name)}">كلمة المرور</button>
+        <button class="btn plain small" data-tg="${esc(u.name)}">${u.active ? 'تعطيل' : 'تفعيل'}</button></div>` : '<span class="sub">أنت</span>'}</div>`).join('')}</div>
+      <form id="uf" class="pad" style="display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line-2)">
+        <h3 style="margin:0;font-size:15px">إضافة مستخدم</h3>
+        <div class="field"><label for="nu">الاسم</label><input class="input" id="nu" autocomplete="off" required></div>
+        <div class="field"><label for="np">كلمة المرور (6 أحرف على الأقل)</label><input class="input" id="np" autocomplete="off" required></div>
+        <div class="field"><label for="nr">الدور</label><select class="input" id="nr"><option value="tech">فني</option><option value="admin">مدير</option></select></div>
+        <div id="ue"></div><button class="btn">إضافة</button></form>
+    </div>
+`}
+    <div class="card"><h2 class="sec-title">السجل</h2><div class="hscroll"><table class="log"><tbody>
+      ${lg.rows.map(x => `<tr><td class="ltr" style="white-space:nowrap;color:var(--muted)">${esc(x.t)}</td><td><b>${esc(x.user)}</b> ${esc(x.action)} ${x.detail ? '<span class="sub">(' + esc(x.detail) + ')</span>' : ''}</td></tr>`).join('') || '<tr><td class="note">لا يوجد شيء بعد.</td></tr>'}
+    </tbody></table></div></div>
+  </div>`;
+  $$('.pf').forEach(pf => pf.onsubmit = async e => {
+    e.preventDefault(); const b = pf.querySelector('button'); b.disabled = true; b.textContent = 'جاري الربط…';
+    try { await post('/api/panel/connect', { slot: pf.dataset.slot, username: pf.querySelector('.pu').value, password: pf.querySelector('.pp').value }); toast('تم الربط، بدأت المزامنة'); viewAdmin(); }
+    catch (err) { pf.querySelector('.pe').innerHTML = errBox(err); b.disabled = false; b.textContent = 'ربط'; }
+  });
+  $$('[data-syn]').forEach(b => b.onclick = async () => { await post('/api/sync'); toast('بدأت المزامنة'); });
+  $$('[data-dis]').forEach(b => b.onclick = async () => { if (confirm('فصل هذا الحساب؟ ستختفي مشتركوه من التطبيق حتى يُربط من جديد.')) { await post('/api/panel/disconnect', { slot: b.dataset.dis }); viewAdmin(); } });
+  if ($('#uf')) $('#uf').onsubmit = async e => {
+    e.preventDefault();
+    try { await post('/api/users', { username: $('#nu').value, password: $('#np').value, role: $('#nr').value }); toast('تمت الإضافة'); viewAdmin(); }
+    catch (err) { $('#ue').innerHTML = errBox(err); }
+  };
+  $$('[data-tg]').forEach(b => b.onclick = async () => { await post(`/api/users/${enc(b.dataset.tg)}/toggle`); viewAdmin(); });
+  $$('[data-pw]').forEach(b => b.onclick = async () => {
+    const p = prompt('كلمة المرور الجديدة لـ ' + b.dataset.pw + ' (6 أحرف على الأقل)');
+    if (!p) return;
+    try { await post(`/api/users/${enc(b.dataset.pw)}/password`, { password: p }); toast('تم التغيير'); } catch (err) { toast(err.message); }
+  });
+}
+
+/* ───────── router ───────── */
+function render() {
+  if (S.setup) return viewSetup();
+  if (!S.me) return viewLogin();
+  const parts = (location.hash || '#/').slice(2).split('/').map(decodeURIComponent);
+  window.scrollTo(0, 0);
+  switch (parts[0]) {
+    case 'sub': return viewSub(parts[1]);
+    case 'fat': return parts.length >= 3 ? viewFat(parts[1], parts[2]) : viewFatSearch();
+    case 'offline': return viewOffline();
+    case 'list': return viewList(parts[1]);
+    case 'admin': return viewAdmin();
+    default: return viewHome();
+  }
+}
+
+async function boot() {
+  try {
+    const r = await api('/api/me');
+    S.me = r.me; S.setup = r.setup;
+    if (S.me) { try { S.status = await api('/api/status'); } catch (e) {} }
+  } catch (e) { app.innerHTML = `<div class="wrap">${errBox('تعذّر الاتصال بالسيرفر. تأكد أن البرنامج يعمل على الحاسوب.')}</div>`; return; }
+  render();
+}
+window.addEventListener('hashchange', render);
+setInterval(async () => { if (S.me) { try { S.status = await api('/api/status'); } catch (e) {} } }, 60000);
+boot();
+</script>
+</body>
+</html>
