@@ -349,6 +349,7 @@ async function viewHome() {
       <p class="note" style="text-align:center;margin:6px 0 0">الإصدار: 7-12-2026 (واجهة رسومية)</p>
       `;
     refreshSync(); drawRings(); tkPoll(true);
+    if (LN() && !localStorage.getItem('ftth_np')) { localStorage.setItem('ftth_np', '1'); notifPerm(true); }
   };
   home();
   let timer;
@@ -547,6 +548,22 @@ function beep() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
     o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(() => { o.frequency.value = 660; }, 160); setTimeout(() => { o.stop(); a.close(); }, 380); } catch (e) { }
 }
+const LN = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+async function notifPerm(ask) {   // إشعارات النظام: أندرويد (APK) أو المتصفح
+  const ln = LN();
+  try {
+    if (ln) { let p = await ln.checkPermissions(); if (p.display !== 'granted' && ask) p = await ln.requestPermissions(); return p.display === 'granted'; }
+    if (window.Notification) { if (Notification.permission === 'default' && ask) await Notification.requestPermission(); return Notification.permission === 'granted'; }
+  } catch (e) { }
+  return false;
+}
+async function sysNotify(title, body) {
+  try {
+    const ln = LN();
+    if (ln) { if (await notifPerm(false)) await ln.schedule({ notifications: [{ id: Math.floor(Date.now() % 2147483000), title, body }] }); }
+    else if (window.Notification && Notification.permission === 'granted') new Notification(title, { body });
+  } catch (e) { }
+}
 function setBadge(n) {
   TKOPEN = n;
   $$('.tkb').forEach(b => { b.textContent = n; b.style.display = n ? 'inline-flex' : 'none'; });
@@ -561,7 +578,7 @@ async function tkPoll(force) {
       const a = r.alerts[r.alerts.length - 1];
       const msg = (a.new ? 'تذكرة جديدة: ' : 'تحديث على تذكرة: ') + a.title + ' — ' + a.customer;
       beep(); toast(msg + (r.alerts.length > 1 ? ' (+' + (r.alerts.length - 1) + ')' : ''));
-      try { if (window.Notification && Notification.permission === 'granted') new Notification('تذاكر FTTH', { body: msg }); } catch (e) { }
+      sysNotify('تذاكر FTTH', msg);
       if (location.hash === '#/tickets') viewTickets(true);
     }
   } catch (e) { }
@@ -571,7 +588,7 @@ async function viewTickets(quiet) {
   if (!quiet) app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}${loading()}</div>`;
   let r;
   try { r = await api('/api/tickets' + (all ? '?all=1' : '')); } catch (e) { app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}${errBox(e)}</div>`; return; }
-  const canN = window.Notification && Notification.permission === 'default';
+  const canN = LN() ? !(await notifPerm(false)) : (window.Notification && Notification.permission === 'default');
   app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}
     <p class="note" style="margin:0">المفتوحة الآن: <b>${r.open}</b> · آخر قراءة: <span class="ltr">${esc(r.at || '—')}</span> · تتحدث كل دقيقة</p>
     ${r.err ? `<div class="alert">${esc(r.err)}</div>` : ''}
@@ -584,7 +601,7 @@ async function viewTickets(quiet) {
         <div class="m"><span>${esc(x.customer)}</span>${x.username ? `<span class="ltr">${esc(x.username)}</span>` : ''}<span class="ltr">${esc(x.zone)}</span><span>${esc(ago(x.updated))}</span>${x.comments ? `<span>تعليقات: ${x.comments}</span>` : ''}<span class="ltr">${esc(x.id)}</span></div></a>`;
     }).join('') : '<p class="note" style="padding:14px">لا توجد تذاكر مفتوحة.</p>'}</div></div>`;
   $('#tkall').onchange = e => { localStorage.setItem('ftth_tk_all', e.target.checked ? '1' : '0'); viewTickets(); };
-  if ($('#tkn')) $('#tkn').onclick = async () => { await Notification.requestPermission(); viewTickets(true); };
+  if ($('#tkn')) $('#tkn').onclick = async () => { const ok = await notifPerm(true); toast(ok ? 'تم تفعيل الإشعارات' : 'الإشعارات محظورة، فعّلها من إعدادات الجهاز'); viewTickets(true); };
   setBadge(r.open);
 }
 
