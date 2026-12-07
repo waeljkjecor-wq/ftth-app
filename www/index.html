@@ -385,6 +385,14 @@ function powerBlock(d) {
     <span class="note">آخر قراءة: <span class="ltr">${esc(d.rx_at || '—')}</span></span>`;
 }
 
+// نص النسخ للواتساب: الاسم، الهاتف، زون (من اليوزر بلا لواحق ولا أصفار)، عمود (رقم الفات)
+function subInfoText(d) {
+  const un = String(d.ont_user || d.username || '').trim();
+  const zone = un.split('-')[0].replace(/^([A-Za-z]+)0+(?=\d)/, '$1');
+  const m = String(d.fat || '').match(/(\d+)\s*$/) || String(d.fat || '').match(/(\d+)/);
+  const pole = m ? String(parseInt(m[1], 10)) : String(d.fat || '').trim();
+  return [d.name || '', d.phone || '', zone ? 'زون: ' + zone : '', pole ? 'عمود: ' + pole : ''].filter(Boolean).join('\n');
+}
 async function viewSub(u) {
   app.innerHTML = `<div class="wrap">${topBar('بطاقة المشترك', history.length > 1 ? 'javascript:history.back()' : '#/')}${loading('جاري قراءة البور…')}</div>`;
   let d;
@@ -402,7 +410,7 @@ async function viewSub(u) {
         <span class="ltr" style="font-size:17px;font-weight:600">${esc(d.phone)}</span>
         <div style="display:flex;gap:8px"><a class="icon-btn solid" href="tel:${esc(d.phone)}" aria-label="اتصال">${ICON.phone}</a>
         <a class="icon-btn" href="https://wa.me/${esc(waNum(d.phone))}" target="_blank" rel="noopener" aria-label="واتساب">${ICON.wa}</a>
-        <button class="icon-btn" aria-label="نسخ الرقم" data-copy="${esc(d.phone)}">${ICON.copy}</button></div></div>`
+        <button class="icon-btn" aria-label="نسخ بيانات المشترك" id="cpinfo">${ICON.copy}</button></div></div>`
       : '<div class="note" style="border-top:1px solid var(--line-2);padding-top:10px">لا يوجد رقم هاتف مسجّل</div>'}
     </div>
     <div class="card pad" style="display:flex;flex-direction:column;gap:14px" id="pw">${powerBlock(d)}</div>
@@ -439,6 +447,7 @@ async function viewSub(u) {
       <span class="note">ستُفعَّل بعد التقاط طلباتها من اللوحة.</span></div>` : ''}
   </div>`;
   $$('[data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
+  if ($('#cpinfo')) $('#cpinfo').onclick = () => copyText(subInfoText(d));
   const cf = $('#cf'); if (cf) cf.onclick = () => changeFatSheet(d);
   const dc = $('#dc'); if (dc) dc.onclick = async () => {
     if (!confirm(`قطع اتصال ${d.name || d.username}؟ سيعود الاتصال تلقائياً بعد ثوانٍ.`)) return;
