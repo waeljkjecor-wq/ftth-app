@@ -51,6 +51,27 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .list a,.list .li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 16px;min-height:58px;border-bottom:1px solid var(--line-2)}
 .list a:last-child,.list .li:last-child{border-bottom:none}
+.card.list{overflow:hidden}
+.list.zebra>a:nth-child(odd),.list.zebra>.li:nth-child(odd){background:#FFFFFF}
+.list.zebra>a:nth-child(even),.list.zebra>.li:nth-child(even){background:#DCEBED}
+.list.zebra>a:active{background:#C7DEE1}
+.sync{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.sync .r{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);line-height:1.5}
+.sync .r .t{flex:1;min-width:0}
+.sync .dot{width:10px;height:10px;flex:none}
+.sync.ok .dot{background:#1E8E4E}
+.sync.busy .dot{background:#E0A100;animation:pl 1s ease-in-out infinite}
+.sync.warn .dot{background:#D9822B}
+.sync.bad .dot{background:#C62828}
+.sync .sbtn{border:1px solid var(--field);background:#fff;border-radius:999px;height:30px;padding:0 12px;font-size:13px;cursor:pointer}
+.sync .pg{height:6px;border-radius:999px;background:var(--line-2);overflow:hidden}
+.sync .pg i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .4s}
+@keyframes pl{50%{opacity:.35}}
+.per{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.per label{font-size:13px;color:var(--muted)}
+.per select,.per input{height:44px;border-radius:12px;border:1px solid var(--field);background:#fff;padding:0 12px;font-size:15px}
+.per select{flex:1;min-width:150px}
+.per input[type=number]{width:120px}
 .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{font-size:13px;color:var(--muted)}
 .col{display:flex;flex-direction:column;min-width:0}
@@ -59,6 +80,21 @@ button,input,select,textarea{font:inherit;color:inherit}
 .alert{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--warn-ink);line-height:1.7}
 .info{background:var(--teal-soft);border:1px solid #BFDDE0;border-radius:14px;padding:12px 14px;font-size:14px;color:#063B40;line-height:1.7}
 .err{background:#FDE8E8;border:1px solid #F3B4B4;color:#7A1414;border-radius:12px;padding:10px 14px;font-size:14px}
+.rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ring{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:inherit;text-decoration:none;min-height:92px}
+.ring .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ring .t small{font-size:13px;color:var(--muted);line-height:1.3}
+.ring .t b{font-size:30px;font-weight:600;line-height:1.1}
+.ring svg{width:64px;height:64px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}
+.ring .bg{stroke:#EDEDED}
+.ring .fg{stroke-linecap:round;transition:stroke-dasharray .6s}
+.tk{display:flex;flex-direction:column;gap:6px;padding:12px 14px;color:inherit;text-decoration:none}
+.tk .h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tk .h b{font-size:16px}
+.tk p{margin:0;font-size:14px;color:#3A4452;line-height:1.5}
+.tk .m{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.badge{background:#D9302C;color:#fff;border-radius:999px;font-size:13px;font-weight:700;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:100px;cursor:pointer}
@@ -174,6 +210,50 @@ function topBar(title, backTo, extra) {
   return `<div class="bar"><a class="icon-btn" href="${backTo || '#/'}" aria-label="رجوع">${ICON.back}</a><h1>${esc(title)}</h1>${extra || ''}</div>`;
 }
 
+/* ───────── مؤشر المزامنة ───────── */
+function ago(iso) {
+  if (!iso) return '—';
+  const d = new Date(String(iso).replace(' ', 'T')); const m = Math.round((Date.now() - d.getTime()) / 60000);
+  if (isNaN(m)) return String(iso);
+  if (m < 1) return 'الآن';
+  if (m < 60) return 'قبل ' + m + ' دقيقة';
+  if (m < 1440) return 'قبل ' + Math.round(m / 60) + ' ساعة';
+  return 'قبل ' + Math.round(m / 1440) + ' يوم';
+}
+function syncChip() {
+  const st = S.status || {}; let cls = 'ok', txt = '', pct = null;
+  if (!st.panel) { cls = 'bad'; txt = 'اللوحة غير مربوطة'; }
+  else if (st.syncing) {
+    cls = 'busy'; txt = st.sync_msg || 'جاري المزامنة…';
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(txt); if (m && +m[2]) pct = Math.min(100, Math.round(+m[1] / +m[2] * 100));
+  } else if (/^(توقفت|تعذّر)/.test(st.sync_msg || '')) { cls = 'warn'; txt = st.sync_msg; }
+  else txt = 'آخر تحديث للقائمة: ' + ago(st.subs_at) + ' · ' + (st.subs || 0) + ' مشترك · فات معروف لـ ' + (st.fats || 0);
+  const btn = st.panel && !st.syncing ? `<button class="sbtn" data-dosync>تحديث</button>` : '';
+  return `<div class="sync ${cls}" role="status"><div class="r"><span class="dot"></span><span class="t">${esc(txt)}</span>${btn}</div>${pct != null ? `<div class="pg"><i style="width:${pct}%"></i></div>` : ''}</div>`;
+}
+function refreshSync() {
+  $$('.sync-slot').forEach(el => {
+    el.innerHTML = syncChip();
+    const b = el.querySelector('[data-dosync]');
+    if (b) b.onclick = async () => { b.disabled = true; try { await post('/api/sync'); S.status = await api('/api/status'); } catch (e) { toast(e.message); } refreshSync(); };
+  });
+}
+
+const dayW = n => n === 1 ? 'يوم' : n === 2 ? 'يومان' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوماً';
+/* ───────── فترة انتهاء الاشتراك (تُحفظ وتُعدَّل يدوياً) ───────── */
+const PERIOD = {
+  expiring: { def: 7, opts: [[0, 'اليوم فقط'], [1, 'خلال يوم'], [3, 'خلال 3 أيام'], [7, 'خلال 7 أيام'], [15, 'خلال 15 يوماً'], [30, 'خلال 30 يوماً'], [60, 'خلال 60 يوماً']],
+    title: d => d === 0 ? 'تنتهي اليوم' : d === 1 ? 'تنتهي خلال يوم' : d === 2 ? 'تنتهي خلال يومين' : 'تنتهي خلال ' + dayW(d) },
+  expired: { def: 0, opts: [[0, 'الكل'], [7, 'آخر 7 أيام'], [15, 'آخر 15 يوماً'], [30, 'آخر 30 يوماً'], [90, 'آخر 90 يوماً'], [180, 'آخر 6 أشهر'], [365, 'آخر سنة']],
+    title: d => d ? 'انتهت خلال آخر ' + (d === 1 ? 'يوم' : d === 2 ? 'يومين' : dayW(d)) : 'المنتهية اشتراكاتهم' },
+};
+function getPeriod(kind) {
+  const c = PERIOD[kind]; if (!c) return null;
+  try { const v = localStorage.getItem('ftth_per_' + kind); if (v != null && v !== '' && !isNaN(+v)) return Math.max(0, Math.min(3650, parseInt(v, 10))); } catch (e) { }
+  return c.def;
+}
+function setPeriod(kind, d) { try { localStorage.setItem('ftth_per_' + kind, String(d)); } catch (e) { } }
+
 /* ───────── auth screens ───────── */
 function viewSetup() {
   app.innerHTML = `<div class="center">
@@ -216,6 +296,28 @@ function fatChip(f) {
   return `<a class="pill" href="#/fat/${enc(f.fdt)}/${enc(f.fat)}"><span class="ltr" style="font-weight:600">${esc(f.fat)}</span><span class="sub">${esc(f.fdt)} · ${f.count}</span></a>`;
 }
 
+async function drawRings() {
+  const box = $('#rings'); if (!box) return;
+  try {
+    const c = await api('/api/stats?days=' + getPeriod('expiring'));
+    const T = Math.max(1, c.total);
+    const items = [
+      ['فعال', c.active, '#8ED98E', 'active', c.total],
+      [PERIOD.expiring.title(getPeriod('expiring')).replace('تنتهي', 'انتهاء الصلاحية'), c.expiring, '#F5C26B', 'expiring', c.total],
+      ['منتهي الصلاحية', c.expired, '#FA5C6A', 'expired', c.total],
+      ['تجريبي', c.trial, '#B8B8B8', 'trial', c.total],
+      ['نشط', c.online, '#8ED98E', 'online', c.total],
+      ['غير متصل', c.noconn, '#FA5C6A', 'noconn', c.total]];
+    const R = 34, L = 2 * Math.PI * R;
+    if (!$('#rings')) return;
+    box.innerHTML = items.map(([lb, n, col, k]) => {
+      const f = Math.max(n ? 0.02 : 0, Math.min(1, n / T)) * L;
+      return `<a class="ring" href="#/list/${k}"><div class="t"><small>${esc(lb)}</small><b>${n}</b></div>
+        <svg viewBox="0 0 80 80" aria-hidden="true"><circle class="bg" cx="40" cy="40" r="${R}"/><circle class="fg" cx="40" cy="40" r="${R}" stroke="${col}" stroke-dasharray="${f} ${L}"/></svg></a>`;
+    }).join('');
+  } catch (e) { box.innerHTML = ''; }
+}
+
 async function viewHome() {
   app.innerHTML = `<div class="hero">
     <div class="bar" style="justify-content:space-between">
@@ -229,22 +331,24 @@ async function viewHome() {
   const body = $('#body');
   const home = () => {
     const st = S.status || {};
-    body.innerHTML = `${!st.panel ? `<div class="alert">${can('manage') ? 'اللوحة غير مربوطة. افتح <a href="#/admin" style="text-decoration:underline">الإدارة</a> واربط حساب اللوحة.' : 'اللوحة غير مربوطة حالياً. أخبر المدير.'}</div>` : ''}
-      <div class="grid2">
+    body.innerHTML = `<div class="sync-slot"></div>${!st.panel ? `<div class="alert">${can('manage') ? 'اللوحة غير مربوطة. افتح <a href="#/admin" style="text-decoration:underline">الإدارة</a> واربط حساب اللوحة.' : 'اللوحة غير مربوطة حالياً. أخبر المدير.'}</div>` : ''}
+      <h2 style="margin:6px 0 0;font-size:16px;color:var(--muted)">إدارة الاشتراكات</h2>
+      <div class="rings" id="rings"></div>
+      <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
         <a class="tile" href="#/fat">${ICON.bars}<span>بور الفات</span></a>
         <a class="tile" href="#/offline">${ICON.off}<span>غير المتصلين</span></a>
-        <a class="tile" href="#" id="focusq">${ICON.card}<span>بطاقة المشترك</span></a>
-        <div class="tile off">${ICON.ticket}<span>التذاكر · لاحقاً</span></div>
+        <a class="tile" href="#/tickets">${ICON.ticket}<span>التذاكر <span class="badge tkb" style="display:none">0</span></span></a>
       </div>
       <h2 style="margin:6px 0 0;font-size:16px;color:var(--muted)">قوائم المشتركين</h2>
-      <div class="card list">
+      <div class="card list zebra">
         <a href="#/list/active"><span>الفعّالون</span>${ICON.chev}</a>
-        <a href="#/list/expiring"><span>تنتهي خلال 7 أيام</span>${ICON.chev}</a>
-        <a href="#/list/expired"><span>المنتهية اشتراكاتهم</span>${ICON.chev}</a>
+        <a href="#/list/expiring"><span>${esc(PERIOD.expiring.title(getPeriod('expiring')))}</span>${ICON.chev}</a>
+        <a href="#/list/expired"><span>${esc(PERIOD.expired.title(getPeriod('expired')))}</span>${ICON.chev}</a>
         <a href="#/list/suspended"><span>الموقوفون</span>${ICON.chev}</a>
       </div>
-      <p class="note" style="margin:0">${esc(st.subs || 0)} مشترك · فاتات معروفة لـ ${esc(st.fats || 0)} · ${esc(st.sync_msg || '')}</p>`;
-    $('#focusq').onclick = e => { e.preventDefault(); $('#q').focus(); };
+      <p class="note" style="text-align:center;margin:6px 0 0">الإصدار: 7-12-2026 (واجهة رسومية)</p>
+      `;
+    refreshSync(); drawRings(); tkPoll(true);
   };
   home();
   let timer;
@@ -258,7 +362,7 @@ async function viewHome() {
         const r = await api('/api/search?q=' + enc(q));
         if (e.target.value.trim() !== q) return;
         body.innerHTML = (r.fats.length ? `<h2 style="margin:0;font-size:15px;color:var(--muted)">فاتات</h2><div class="chips">${r.fats.map(fatChip).join('')}</div>` : '')
-          + (r.subs.length ? `<h2 style="margin:4px 0 0;font-size:15px;color:var(--muted)">مشتركون</h2><div class="card list">${r.subs.map(subRow).join('')}</div>` : '')
+          + (r.subs.length ? `<h2 style="margin:4px 0 0;font-size:15px;color:var(--muted)">مشتركون</h2><div class="card list zebra">${r.subs.map(subRow).join('')}</div>` : '')
           + (!r.fats.length && !r.subs.length ? '<p class="note">لا توجد نتائج.</p>' : '');
       } catch (err) { body.innerHTML = errBox(err); }
     }, 300);
@@ -407,7 +511,7 @@ function viewFatSearch() {
     timer = setTimeout(async () => {
       try {
         const r = await api('/api/search?q=' + enc(q));
-        $('#res').innerHTML = r.fats.length ? `<div class="card list">${r.fats.map(f => `<a href="#/fat/${enc(f.fdt)}/${enc(f.fat)}">
+        $('#res').innerHTML = r.fats.length ? `<div class="card list zebra">${r.fats.map(f => `<a href="#/fat/${enc(f.fdt)}/${enc(f.fat)}">
           <div class="col"><span class="nm ltr" style="text-align:right">${esc(f.fat)}</span><span class="sub ltr" style="text-align:right">${esc(f.fdt || '—')}</span></div>
           <div style="display:flex;align-items:center;gap:8px"><span class="sub">${f.count} مشترك</span>${ICON.chev}</div></a>`).join('')}</div>`
           : '<p class="note">لا يوجد فات مطابق. إن كانت المزامنة جارية، انتظر قليلاً.</p>';
@@ -428,13 +532,60 @@ async function viewFat(fdt, fat) {
         <div class="stat"><span class="sub">متصل</span><b>${r.online} / ${r.total}</b></div>
         <div class="stat"><span class="sub">معدل البور</span><b class="ltr" style="text-align:right">${fmtRx(r.avg)}</b></div>
         <div class="stat"><span class="sub">ضعيف</span><b style="color:${r.weak ? '#9A3F06' : 'inherit'}">${r.weak}</b></div></div>
-      <div class="card list">${r.rows.map(x => { const g = grade(x.rx, x.ont_status); return `<a href="#/sub/${enc(x.username)}">
+      <div class="card list zebra">${r.rows.map(x => { const g = grade(x.rx, x.ont_status); return `<a href="#/sub/${enc(x.username)}">
         <div class="col"><span class="nm">${esc(x.name || '—')}</span><span class="sub ltr" style="text-align:right">${esc(x.username)}</span></div>
         <div style="display:flex;align-items:center;gap:8px"><span class="chip ${g.cls}">${x.error ? 'خطأ' : g.label}</span><span class="rx">${fmtRx(x.rx)}</span>${ICON.chev}</div></a>`; }).join('') || '<div class="li"><span class="note">لا يوجد مشتركون على هذا الفات.</span></div>'}</div>
       <p class="note" style="margin:0">مرتبة من الأضعف إلى الأقوى. اضغط على أي مشترك لعرض بطاقته.</p></div>`;
     $('#again').onclick = load;
   };
   load();
+}
+
+/* ───────── tickets ───────── */
+let TKSEQ = null, TKOPEN = 0;
+function beep() {
+  try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(() => { o.frequency.value = 660; }, 160); setTimeout(() => { o.stop(); a.close(); }, 380); } catch (e) { }
+}
+function setBadge(n) {
+  TKOPEN = n;
+  $$('.tkb').forEach(b => { b.textContent = n; b.style.display = n ? 'inline-flex' : 'none'; });
+  document.title = (n ? '(' + n + ') ' : '') + 'صيانة FTTH';
+}
+async function tkPoll(force) {
+  if (!S.me) return;
+  try {
+    const r = await api('/api/tickets/summary?since=' + (TKSEQ == null ? 0 : TKSEQ));
+    const first = TKSEQ == null; TKSEQ = r.seq; setBadge(r.open);
+    if (!first && r.alerts.length) {
+      const a = r.alerts[r.alerts.length - 1];
+      const msg = (a.new ? 'تذكرة جديدة: ' : 'تحديث على تذكرة: ') + a.title + ' — ' + a.customer;
+      beep(); toast(msg + (r.alerts.length > 1 ? ' (+' + (r.alerts.length - 1) + ')' : ''));
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('تذاكر FTTH', { body: msg }); } catch (e) { }
+      if (location.hash === '#/tickets') viewTickets(true);
+    }
+  } catch (e) { }
+}
+async function viewTickets(quiet) {
+  const all = localStorage.getItem('ftth_tk_all') === '1';
+  if (!quiet) app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}${loading()}</div>`;
+  let r;
+  try { r = await api('/api/tickets' + (all ? '?all=1' : '')); } catch (e) { app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}${errBox(e)}</div>`; return; }
+  const canN = window.Notification && Notification.permission === 'default';
+  app.innerHTML = `<div class="wrap">${topBar('التذاكر', '#/')}
+    <p class="note" style="margin:0">المفتوحة الآن: <b>${r.open}</b> · آخر قراءة: <span class="ltr">${esc(r.at || '—')}</span> · تتحدث كل دقيقة</p>
+    ${r.err ? `<div class="alert">${esc(r.err)}</div>` : ''}
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="tkall" ${all ? 'checked' : ''}> إظهار المغلقة أيضاً</label>
+    ${canN ? '<button class="btn" id="tkn" style="height:44px">تفعيل إشعارات المتصفح</button>' : ''}
+    <div class="card list zebra" id="tkl">${r.rows.length ? r.rows.map(x => {
+      const dest = x.username ? `#/sub/${enc(x.username)}` : '#/tickets';
+      return `<a class="tk" href="${dest}"><div class="h"><b>${esc(x.title || 'تذكرة')}</b><span class="chip ${x.open ? 'g-weak' : 'g-off'}">${x.open ? esc(({'waiting for response':'بانتظار الرد','open':'مفتوحة','in progress':'قيد المعالجة'})[String(x.status).toLowerCase()] || x.status) : 'مغلقة'}</span></div>
+        <p>${esc(x.summary)}</p>
+        <div class="m"><span>${esc(x.customer)}</span>${x.username ? `<span class="ltr">${esc(x.username)}</span>` : ''}<span class="ltr">${esc(x.zone)}</span><span>${esc(ago(x.updated))}</span>${x.comments ? `<span>تعليقات: ${x.comments}</span>` : ''}<span class="ltr">${esc(x.id)}</span></div></a>`;
+    }).join('') : '<p class="note" style="padding:14px">لا توجد تذاكر مفتوحة.</p>'}</div></div>`;
+  $('#tkall').onchange = e => { localStorage.setItem('ftth_tk_all', e.target.checked ? '1' : '0'); viewTickets(); };
+  if ($('#tkn')) $('#tkn').onclick = async () => { await Notification.requestPermission(); viewTickets(true); };
+  setBadge(r.open);
 }
 
 /* ───────── offline ───────── */
@@ -444,29 +595,68 @@ async function viewOffline() {
   try { r = await api('/api/offline'); } catch (e) { app.innerHTML = `<div class="wrap">${topBar('غير المتصلين', '#/')}${errBox(e)}</div>`; return; }
   const outages = r.groups.filter(g => g.outage);
   app.innerHTML = `<div class="wrap">${topBar('غير المتصلين', '#/', `<button class="icon-btn solid" id="sy" aria-label="تحديث">${ICON.refresh('#FFFFFF')}</button>`)}
+    <div class="sync-slot"></div>
     <p class="note" style="margin:0">المشتركون الفعّالون بدون جلسة إنترنت، حسب آخر مزامنة: <span class="ltr">${esc(r.at || '—')}</span></p>
     ${outages.map(g => `<div class="alert"><b>فات كامل منقطع:</b> كل مشتركي <span class="ltr"><b>${esc(g.fat)}</b></span> (${g.total}) بدون اتصال. العطل غالباً في الفات أو الكيبل المغذّي.</div>`).join('')}
     ${r.groups.map(g => `<div class="card" style="overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#F7F9FA;border-bottom:1px solid var(--line-2)">
         ${g.fat !== 'بدون فات' ? `<a href="#/fat/${enc(g.fdt)}/${enc(g.fat)}" style="font-weight:700;color:var(--teal)" class="ltr">${esc(g.fat)}</a>` : `<span style="font-weight:700">${esc(g.fat)}</span>`}
         <span class="sub">${g.offline} من ${g.total}</span></div>
-      <div class="list">${g.rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
+      <div class="list zebra">${g.rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
         <span class="sub"><span class="ltr">${esc(x.username)}</span> · آخر بور: <span class="ltr">${fmtRx(x.rx)}</span></span></div>${ICON.chev}</a>`).join('')}</div></div>`).join('') || '<div class="info">لا يوجد مشتركون غير متصلين.</div>'}
   </div>`;
-  $('#sy').onclick = async () => { await post('/api/sync'); toast('بدأت المزامنة، أعد فتح الصفحة بعد دقيقة'); };
+  refreshSync();
+  $('#sy').onclick = async () => { await post('/api/sync'); try { S.status = await api('/api/status'); } catch (e) { } refreshSync(); toast('بدأت المزامنة'); };
 }
 
 /* ───────── lists ───────── */
-const LISTS = { active: 'الفعّالون', expiring: 'تنتهي خلال 7 أيام', expired: 'المنتهية اشتراكاتهم', suspended: 'الموقوفون' };
+const LISTS = { online: 'نشط (متصل الآن)', noconn: 'غير متصل (بلا جلسة)', trial: 'تجريبي', active: 'الفعّالون', expiring: 'تنتهي خلال 7 أيام', expired: 'المنتهية اشتراكاتهم', suspended: 'الموقوفون' };
 async function viewList(kind) {
-  const title = LISTS[kind] || 'قائمة';
-  app.innerHTML = `<div class="wrap">${topBar(title, '#/')}${loading()}</div>`;
-  try {
-    const r = await api('/api/list?kind=' + enc(kind));
-    app.innerHTML = `<div class="wrap">${topBar(title, '#/')}<p class="note" style="margin:0">${r.rows.length} مشترك</p>
-      <div class="card list">${r.rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
-        <span class="sub"><span class="ltr">${esc(x.username)}</span> · ${x.days == null ? '' : (x.days < 0 ? 'انتهى منذ ' + (-x.days) + ' يوم' : 'باقي ' + x.days + ' يوم')}</span></div>${ICON.chev}</a>`).join('') || '<div class="li"><span class="note">القائمة فارغة.</span></div>'}</div></div>`;
-  } catch (e) { app.innerHTML = `<div class="wrap">${topBar(title, '#/')}${errBox(e)}</div>`; }
+  const cfg = PERIOD[kind];
+  const titleOf = () => cfg ? cfg.title(getPeriod(kind)) : (LISTS[kind] || 'قائمة');
+  const known = () => cfg.opts.some(o => o[0] === getPeriod(kind));
+  app.innerHTML = `<div class="wrap">${topBar(titleOf(), '#/')}
+    <div class="sync-slot"></div>
+    ${cfg ? `<div class="card per"><label for="per">المدة</label>
+      <select id="per">${cfg.opts.map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}<option value="x">مدة أخرى (أدخلها يدوياً)…</option></select>
+      <input id="perc" type="number" inputmode="numeric" min="0" max="3650" placeholder="عدد الأيام" aria-label="عدد الأيام"></div>` : ''}
+    <input class="input" id="lf" placeholder="بحث في القائمة بالاسم أو اليوزر" style="height:46px" autocomplete="off">
+    <p class="note" style="margin:0" id="cnt"></p><div id="rows">${loading()}</div></div>`;
+  refreshSync();
+  let all = [];
+  const paint = () => {
+    const q = ($('#lf').value || '').trim().toLowerCase();
+    const rows = !q ? all : all.filter(x => (x.name || '').toLowerCase().includes(q) || (x.username || '').toLowerCase().includes(q));
+    $('#cnt').textContent = rows.length + ' مشترك' + (q ? ' من ' + all.length : '');
+    $('#rows').innerHTML = `<div class="card list zebra">${rows.map(x => `<a href="#/sub/${enc(x.username)}"><div class="col"><span class="nm">${esc(x.name || '—')}</span>
+      <span class="sub"><span class="ltr">${esc(x.username)}</span>${x.fat ? ' · <span class="ltr">' + esc(x.fat) + '</span>' : ''} · ${x.days == null ? '' : (x.days < 0 ? 'انتهى منذ ' + (-x.days) + ' يوم' : x.days === 0 ? 'ينتهي اليوم' : 'باقي ' + x.days + ' يوم')}${x.expires ? ' · <span class="ltr">' + esc(x.expires) + '</span>' : ''}</span></div>${ICON.chev}</a>`).join('') || '<div class="li"><span class="note">القائمة فارغة.</span></div>'}</div>`;
+  };
+  const load = async () => {
+    $('#rows').innerHTML = loading();
+    try {
+      const d = cfg ? getPeriod(kind) : null;
+      const r = await api('/api/list?kind=' + enc(kind) + (d != null ? '&days=' + d : ''));
+      all = r.rows; paint();
+    } catch (e) { $('#rows').innerHTML = errBox(e); }
+    const h = document.querySelector('.bar h1'); if (h) h.textContent = titleOf();
+  };
+  if (cfg) {
+    const sel = $('#per'), inp = $('#perc');
+    const show = () => { const k = known(); sel.value = k ? String(getPeriod(kind)) : 'x'; inp.style.display = k ? 'none' : ''; if (!k) inp.value = getPeriod(kind); };
+    show();
+    sel.onchange = () => {
+      if (sel.value === 'x') { inp.style.display = ''; inp.focus(); return; }
+      setPeriod(kind, +sel.value); show(); load();
+    };
+    const applyCustom = () => {
+      const v = parseInt(inp.value, 10);
+      if (isNaN(v) || v < 0 || v > 3650) return;
+      setPeriod(kind, v); show(); load();
+    };
+    inp.onchange = applyCustom; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); applyCustom(); } };
+  }
+  $('#lf').oninput = paint;
+  load();
 }
 
 /* ───────── admin ───────── */
@@ -537,6 +727,7 @@ function render() {
     case 'sub': return viewSub(parts[1]);
     case 'fat': return parts.length >= 3 ? viewFat(parts[1], parts[2]) : viewFatSearch();
     case 'offline': return viewOffline();
+    case 'tickets': return viewTickets();
     case 'list': return viewList(parts[1]);
     case 'admin': return viewAdmin();
     default: return viewHome();
@@ -552,7 +743,8 @@ async function boot() {
   render();
 }
 window.addEventListener('hashchange', render);
-setInterval(async () => { if (S.me) { try { S.status = await api('/api/status'); } catch (e) {} } }, 60000);
+setInterval(() => { if (S.me) tkPoll(); }, 20000);
+setInterval(async () => { if (S.me && !document.hidden) { try { S.status = await api('/api/status'); refreshSync(); if ($('#rings') && !$('#q').value) drawRings(); } catch (e) {} } }, 5000);
 boot();
 </script>
 </body>

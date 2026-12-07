@@ -25,6 +25,7 @@
     set(k, v) { try { const s = JSON.stringify(v); if (typeof localStorage !== 'undefined') localStorage.setItem('ftth_' + k, s); else mem[k] = s; } catch (e) { } },
   };
 
+  const snip = d => { try { return (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 160); } catch (e) { return ''; } };
   class NotConnected extends Error { }
   class HttpErr extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
@@ -107,18 +108,19 @@
     }
     _hdr() { return { Authorization: 'Bearer ' + this.access }; }
     async get(p, params) {
+      let last = '';
       for (let a = 0; a < 4; a++) {
         await this.ensure();
         let r;
         try { r = await this.sem.run(() => http({ url: BASE + p, params, headers: this._hdr() })); }
-        catch (e) { await sleep(2000 * (a + 1)); continue; }
-        if (r.status === 401) { await this.ensure(true); continue; }
-        if ([429, 500, 502, 503, 504].includes(r.status)) { await sleep(3000 * (a + 1)); continue; }
+        catch (e) { last = 'تعذّر الاتصال: ' + ((e && (e.message || e.code)) || e); await sleep(2000 * (a + 1)); continue; }
+        if (r.status === 401) { last = 'رمز الجلسة مرفوض (401)'; await this.ensure(true); continue; }
+        if ([429, 500, 502, 503, 504].includes(r.status)) { last = 'اللوحة ردّت ' + r.status; await sleep(3000 * (a + 1)); continue; }
         if (r.status === 404) return null;
-        if (r.status >= 400) throw new HttpErr('خطأ من اللوحة ' + r.status, r.status);
+        if (r.status >= 400) throw new HttpErr('اللوحة ردّت ' + r.status + ': ' + snip(r.data), r.status);
         return r.data;
       }
-      throw new Error('فشل الطلب بعد عدة محاولات');
+      throw new Error('فشل الطلب ' + p + ' (' + last + ')');
     }
     async _send(method, p, json) {
       await this.ensure();
@@ -197,25 +199,26 @@
       return out;
     },
     async refreshSubs() {
-      let fresh = []; const ok = new Set();
+      let fresh = []; const ok = new Set(), errs = [];
       for (const [slot, pn] of Object.entries(PANELS)) {
         if (!(pn.refresh && !pn.error)) continue;
         try { fresh = fresh.concat(await this.fetchSubs(pn)); ok.add(slot); }
-        catch (e) { if (!(e instanceof NotConnected)) { /* حساب تعذّر تحديثه: نُبقي مشتركيه القدامى */ } }
+        catch (e) { errs.push('حساب ' + slot + ': ' + (e && e.message)); /* نُبقي مشتركيه القدامى */ }
       }
-      if (!ok.size) throw new NotConnected('اللوحة غير مربوطة');
+      if (!ok.size) { if (errs.length) throw new Error(errs.join(' | ')); throw new NotConnected('اللوحة غير مربوطة'); }
+      if (errs.length) this.sync_msg = 'تعذّر تحديث: ' + errs.join(' | ');
       const keep = this.subs.filter(s => !ok.has(s.acct || '1') && PANELS[s.acct || '1'] && PANELS[s.acct || '1'].refresh);
       this.subs = fresh.concat(keep); this.subs_at = nowIso(); this.index(); this.saveSubs();
     },
     dropAccount(slot) { this.subs = this.subs.filter(s => (s.acct || '1') !== slot); this.index(); this.saveSubs(); },
     async syncFats() {
       const missing = this.subs.filter(s => s.sid && !this.fats[s.sid]);
-      let i = 0;
+      let i = 0, fails = 0, lastErr = '';
       for (const s of missing) {
         i++;
         try { const j = (await P(s).get(`/subscriptions/${s.sid}/device`)) || {}; this.setDevice(s.sid, j.model || {}); }
-        catch (e) { if (e instanceof NotConnected) throw e; }
-        this.sync_msg = `مزامنة الفاتات: ${i} / ${missing.length}`;
+        catch (e) { if (e instanceof NotConnected) throw e; fails++; lastErr = e.message; }
+        this.sync_msg = `مزامنة الفاتات: ${i} / ${missing.length}` + (fails ? ` (فشل ${fails}: ${lastErr})` : '');
         if (i % 25 === 0) this.saveFats();
         await sleep(FAT_DELAY);
       }
@@ -229,7 +232,7 @@
     if (syncPromise || !anyConnected()) return syncPromise;
     S.syncing = true;
     syncPromise = (async () => {
-      try { await S.refreshSubs(); await S.syncFats(); S.sync_msg = 'آخر مزامنة: ' + nowIso(); }
+      try { await S.refreshSubs(); ticketsRefresh().catch(() => { }); await S.syncFats(); S.sync_msg = 'آخر مزامنة: ' + nowIso(); }
       catch (e) { S.sync_msg = 'توقفت المزامنة: ' + e.message; }
       S.syncing = false; syncPromise = null;
     })();
@@ -379,18 +382,87 @@
     return { json: { groups: out, at: S.subs_at } };
   };
 
+  R['GET /api/stats'] = async q => {
+    const days = (q.days === undefined || q.days === '' || isNaN(+q.days)) ? null : parseInt(q.days, 10);
+    const lim = days === null ? 7 : days;
+    const c = { total: 0, active: 0, expiring: 0, expired: 0, trial: 0, online: 0, noconn: 0, suspended: 0 };
+    for (const s of S.subs) {
+      const d = days_left(s.expires), exp = is_expired(s);
+      c.total++;
+      if (exp) c.expired++; else if (!s.suspended) c.active++;
+      if (!exp && d !== null && d >= 0 && d <= lim) c.expiring++;
+      if (s.suspended) c.suspended++;
+      if (String(s.status || '').toLowerCase().includes('trial')) c.trial++;
+      if (s.session) c.online++; else c.noconn++;
+    }
+    return { json: c };
+  };
+
   R['GET /api/list'] = async q => {
     const kind = q.kind; let rows = [];
+    const days = (q.days === undefined || q.days === '' || isNaN(+q.days)) ? null : parseInt(q.days, 10);
     for (const s of S.subs) {
       const d = days_left(s.expires);
-      if (kind === 'expired' && is_expired(s)) rows.push(s);
+      if (kind === 'expired' && is_expired(s)) { if (!days || (d !== null && d >= -days)) rows.push(s); }
       else if (kind === 'active' && !is_expired(s) && !s.suspended) rows.push(s);
-      else if (kind === 'expiring' && !is_expired(s) && d !== null && d >= 0 && d <= 7) rows.push(s);
+      else if (kind === 'expiring' && !is_expired(s) && d !== null && d >= 0 && d <= (days === null ? 7 : days)) rows.push(s);
       else if (kind === 'suspended' && s.suspended) rows.push(s);
+      else if (kind === 'online' && s.session) rows.push(s);
+      else if (kind === 'noconn' && !s.session) rows.push(s);
+      else if (kind === 'trial' && String(s.status || '').toLowerCase().includes('trial')) rows.push(s);
     }
     rows = rows.map(cardRow);
     rows.sort((a, b) => { const x = (a.days ?? 1e9), y = (b.days ?? 1e9); return kind === 'expired' ? y - x : x - y; });
     return { json: { rows } };
+  };
+
+  /* ───── التذاكر (قراءة فقط) ───── */
+  const TK = { items: [], at: null, err: null, seq: 0, alerts: [], seen: null };
+  const TK_CLOSED = ['closed', 'resolved', 'cancelled', 'canceled'];
+  const tkNorm = (it, acct) => {
+    const cu = it.customer || {};
+    return { id: it.displayId || '', acct, title: dv(it.self) || '', summary: it.summary || '', status: it.status || '',
+      open: !TK_CLOSED.includes(String(it.status || '').toLowerCase()), customer: dv(cu) || '', cid: String(cu.id || ''),
+      zone: (it.zone && typeof it.zone === 'object') ? dv(it.zone) : (it.zone || ''), created: it.createdAt, updated: it.updatedAt, comments: it.commentsCount || 0 };
+  };
+  async function ticketsRefresh() {
+    const items = [], errs = [];
+    for (const [slot, pn] of Object.entries(PANELS)) {
+      if (!(pn.refresh && !pn.error)) continue;
+      try {
+        const j = await pn.get('/support/tickets', { pageSize: 100, pageNumber: 1, 'sortCriteria.property': 'createdAt',
+          'sortCriteria.direction': 'desc', hierarchyLevel: 0, additionalFilter: 'ForMe' }) || {};
+        for (const x of (j.items || [])) items.push(tkNorm(x, slot));
+      } catch (e) { errs.push('حساب ' + slot + ': ' + (e && e.message)); }
+    }
+    if (!items.length && errs.length) { TK.err = errs.join(' | '); return; }
+    const cur = {};
+    for (const x of items) cur[x.id] = x.updated;
+    if (TK.seen) {
+      for (const x of items) {
+        const had = x.id in TK.seen;
+        if (x.open && (!had || TK.seen[x.id] !== x.updated)) { TK.seq++; TK.alerts.push({ seq: TK.seq, id: x.id, new: !had, title: x.title, customer: x.customer }); }
+      }
+      TK.alerts = TK.alerts.slice(-50);
+    }
+    TK.seen = cur;
+    items.sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+    TK.items = items; TK.at = nowIso(); TK.err = errs.join('؛ ') || null;
+  }
+  function startTickets() {
+    const run = async () => { if (anyConnected()) { try { await ticketsRefresh(); } catch (e) { TK.err = String(e && e.message || e); } } };
+    run(); setInterval(run, 60 * 1000);
+  }
+  R['GET /api/tickets'] = async q => {
+    const users = {};
+    for (const s of S.subs) if (s.customer_id) users[(s.acct || '1') + '|' + s.customer_id] = s.username;
+    const all = q.all === '1';
+    const rows = TK.items.filter(x => all || x.open).map(x => ({ ...x, username: users[x.acct + '|' + x.cid] || '' }));
+    return { json: { rows, open: TK.items.filter(x => x.open).length, at: TK.at, err: TK.err } };
+  };
+  R['GET /api/tickets/summary'] = async q => {
+    const since = parseInt(q.since, 10) || 0;
+    return { json: { open: TK.items.filter(x => x.open).length, seq: TK.seq, alerts: TK.alerts.filter(a => a.seq > since) } };
   };
 
   R['POST /api/sync'] = async () => { startSync(); return { json: { ok: true } }; };
@@ -473,6 +545,6 @@
   Object.assign(R, _wrap);
 
   const api = { call, _S: S, _PANELS: PANELS, _startSync: startSync, _http: http };
-  if (typeof window !== 'undefined') { window.LocalApi = api; setTimeout(() => { scheduleSync(); startSync(); }, 500); }
+  if (typeof window !== 'undefined') { window.LocalApi = api; setTimeout(() => { scheduleSync(); startSync(); startTickets(); }, 500); }
   if (typeof module !== 'undefined') module.exports = api;
 })();
