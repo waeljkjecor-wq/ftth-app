@@ -595,14 +595,45 @@ async function viewTickets(quiet) {
     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="tkall" ${all ? 'checked' : ''}> إظهار المغلقة أيضاً</label>
     ${canN ? '<button class="btn" id="tkn" style="height:44px">تفعيل إشعارات المتصفح</button>' : ''}
     <div class="card list zebra" id="tkl">${r.rows.length ? r.rows.map(x => {
-      const dest = x.username ? `#/sub/${enc(x.username)}` : '#/tickets';
-      return `<a class="tk" href="${dest}"><div class="h"><b>${esc(x.title || 'تذكرة')}</b><span class="chip ${x.open ? 'g-weak' : 'g-off'}">${x.open ? esc(({'waiting for response':'بانتظار الرد','open':'مفتوحة','in progress':'قيد المعالجة'})[String(x.status).toLowerCase()] || x.status) : 'مغلقة'}</span></div>
+      return `<a class="tk" href="#/ticket/${enc(x.acct)}/${enc(x.sid)}"><div class="h"><b>${esc(x.title || 'تذكرة')}</b><span class="chip ${x.open ? 'g-weak' : 'g-off'}">${x.open ? esc(({'waiting for response':'بانتظار الرد','open':'مفتوحة','in progress':'قيد المعالجة'})[String(x.status).toLowerCase()] || x.status) : 'مغلقة'}</span></div>
         <p>${esc(x.summary)}</p>
         <div class="m"><span>${esc(x.customer)}</span>${x.username ? `<span class="ltr">${esc(x.username)}</span>` : ''}<span class="ltr">${esc(x.zone)}</span><span>${esc(ago(x.updated))}</span>${x.comments ? `<span>تعليقات: ${x.comments}</span>` : ''}<span class="ltr">${esc(x.id)}</span></div></a>`;
     }).join('') : '<p class="note" style="padding:14px">لا توجد تذاكر مفتوحة.</p>'}</div></div>`;
   $('#tkall').onchange = e => { localStorage.setItem('ftth_tk_all', e.target.checked ? '1' : '0'); viewTickets(); };
   if ($('#tkn')) $('#tkn').onclick = async () => { const ok = await notifPerm(true); toast(ok ? 'تم تفعيل الإشعارات' : 'الإشعارات محظورة، فعّلها من إعدادات الجهاز'); viewTickets(true); };
   setBadge(r.open);
+}
+
+async function viewTicket(acct, sid) {
+  app.innerHTML = `<div class="wrap">${topBar('التذكرة', '#/tickets')}${loading()}</div>`;
+  let r;
+  try { r = await api(`/api/ticket?acct=${enc(acct)}&sid=${enc(sid)}`); } catch (e) { app.innerHTML = `<div class="wrap">${topBar('التذكرة', '#/tickets')}${errBox(e)}</div>`; return; }
+  const x = r.ticket || {};
+  app.innerHTML = `<div class="wrap">${topBar(x.title || 'التذكرة', '#/tickets')}
+    <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+      <div class="h" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(x.customer || '')}</b>
+        <span class="chip ${x.open ? 'g-weak' : 'g-off'}">${x.open ? 'مفتوحة' : 'مغلقة'}</span></div>
+      <p style="margin:0;line-height:1.6">${esc(x.summary || '')}</p>
+      <div class="m" style="display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)"><span class="ltr">${esc(x.id || '')}</span><span class="ltr">${esc(x.zone || '')}</span><span>أُنشئت ${esc(ago(x.created))}</span><span>آخر تحديث ${esc(ago(x.updated))}</span></div>
+      ${r.username ? `<a class="btn" href="#/sub/${enc(r.username)}" style="height:46px;text-decoration:none">فتح بطاقة المشترك وقراءة البور</a>` : ''}
+    </div>
+    ${x.open ? `<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <label for="rtx" style="font-weight:600">الرد على التذكرة</label>
+      <textarea class="input" id="rtx" rows="3" maxlength="2000" placeholder="مثال: تم حل المشكلة، يرجى الإغلاق" style="height:auto;padding:10px"></textarea>
+      <button class="btn" id="rsend" disabled>إرسال الرد</button></div>` : ''}
+    <h2 style="margin:6px 0 0;font-size:16px;color:var(--muted)">التعليقات (${r.comments.length})</h2>
+    <div class="card list zebra">${r.comments.length ? r.comments.slice().reverse().map(c => `<div class="tk"><div class="h"><b>${esc(c.by)}</b><span class="note" style="margin:0">${esc(ago(c.at))}</span></div><p style="white-space:pre-wrap">${esc(c.text)}</p></div>`).join('') : '<p class="note" style="padding:14px">لا توجد تعليقات.</p>'}</div></div>`;
+  const tx = $('#rtx'), sb = $('#rsend');
+  if (tx) {
+    tx.oninput = () => { sb.disabled = !tx.value.trim(); };
+    sb.onclick = async () => {
+      const text = tx.value.trim(); if (!text) return;
+      if (!confirm('سيُرسل هذا الرد فعلاً إلى الدعم على التذكرة ' + (x.id || '') + ':\n\n' + text + '\n\nهل تؤكد الإرسال؟')) return;
+      sb.disabled = true; sb.textContent = 'جاري الإرسال…';
+      try { await post('/api/ticket/comment', { acct, sid, text }); toast('تم إرسال الرد'); viewTicket(acct, sid); }
+      catch (e) { toast(e.message); sb.disabled = false; sb.textContent = 'إرسال الرد'; }
+    };
+  }
 }
 
 /* ───────── offline ───────── */
@@ -745,6 +776,7 @@ function render() {
     case 'fat': return parts.length >= 3 ? viewFat(parts[1], parts[2]) : viewFatSearch();
     case 'offline': return viewOffline();
     case 'tickets': return viewTickets();
+    case 'ticket': return viewTicket(parts[1], parts[2]);
     case 'list': return viewList(parts[1]);
     case 'admin': return viewAdmin();
     default: return viewHome();

@@ -135,6 +135,11 @@
     // PUT: لا نعيد المحاولة تلقائياً بعد انقطاع الاتصال لأن الطلب قد يكون نُفِّذ فعلاً
     async put(p, body) { const r = await this._send('PUT', p, body); if (r.status >= 400) throw this._fail(r); return r.data || {}; }
     // POST بلا محتوى (قطع الاتصال). يُعاد مرة بجسم JSON فارغ إن رفضته اللوحة بـ 400/415
+    async postJson(p, body) {
+      const r = await this._send('POST', p, body);
+      if (r.status >= 400) throw this._fail(r);
+      return {};
+    }
     async post(p) {
       let r = await this._send('POST', p, undefined);
       if (r.status === 400 || r.status === 415) r = await this._send('POST', p, {});
@@ -421,7 +426,7 @@
   const TK_CLOSED = ['closed', 'resolved', 'cancelled', 'canceled'];
   const tkNorm = (it, acct) => {
     const cu = it.customer || {};
-    return { id: it.displayId || '', acct, title: dv(it.self) || '', summary: it.summary || '', status: it.status || '',
+    return { id: it.displayId || '', sid: String((it.self && it.self.id) || ''), acct, title: dv(it.self) || '', summary: it.summary || '', status: it.status || '',
       open: !TK_CLOSED.includes(String(it.status || '').toLowerCase()), customer: dv(cu) || '', cid: String(cu.id || ''),
       zone: (it.zone && typeof it.zone === 'object') ? dv(it.zone) : (it.zone || ''), created: it.createdAt, updated: it.updatedAt, comments: it.commentsCount || 0 };
   };
@@ -459,6 +464,37 @@
     const all = q.all === '1';
     const rows = TK.items.filter(x => all || x.open).map(x => ({ ...x, username: users[x.acct + '|' + x.cid] || '' }));
     return { json: { rows, open: TK.items.filter(x => x.open).length, at: TK.at, err: TK.err } };
+  };
+  const cleanComment = s => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p)>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/\(?\s*Sync with AI:\{.*?\}\s*\)?/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\n{2,}/g, '\n').trim();
+  R['GET /api/ticket'] = async q => {
+    const acct = q.acct || '1', sid = q.sid || '';
+    if (!PANELS[acct] || !/^[0-9a-fA-F-]{36}$/.test(sid)) return { status: 400, json: { error: 'تذكرة غير صالحة' } };
+    const base = TK.items.find(x => x.sid === sid && x.acct === acct) || null;
+    const cj = await PANELS[acct].get('/support/tickets/' + sid + '/comments', { pageSize: 50, pageNumber: 1 }) || {};
+    const comments = [];
+    for (const c of (cj.items || [])) {
+      const txt = cleanComment(dv(c.self) || '');
+      if (!txt || /^\{.*\}$/.test(txt)) continue;
+      const by = c.createdBy || {};
+      comments.push({ id: (c.self || {}).id, text: txt, by: dv(by) || '', agent: by.type === 2, at: c.createdAt });
+    }
+    comments.sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    const u = S.subs.find(s => (s.acct || '1') === acct && s.customer_id && base && s.customer_id === base.cid);
+    return { json: { ticket: base, comments, total: cj.totalCount, username: u ? u.username : '' } };
+  };
+  const lastReply = {};
+  R['POST /api/ticket/comment'] = async (q, b) => {
+    const acct = String(b.acct || '1'), sid = String(b.sid || '').trim(), text = String(b.text || '').trim();
+    if (!PANELS[acct] || !/^[0-9a-fA-F-]{36}$/.test(sid)) return bad(400, 'تذكرة غير صالحة');
+    if (!text || text.length > 2000) return bad(400, 'اكتب نص الرد (حتى 2000 حرف)');
+    const key = acct + '|' + sid + '|' + text;
+    if (Date.now() - (lastReply[key] || 0) < 15000) return bad(429, 'أُرسل هذا الرد قبل لحظات');
+    lastReply[key] = Date.now();
+    try { await PANELS[acct].postJson('/support/tickets/' + sid + '/comments', { body: text, ticketId: sid }); }
+    catch (e) { delete lastReply[key]; throw e; }
+    log('رد على تذكرة', sid + ': ' + text.slice(0, 80));
+    return { json: { ok: true } };
   };
   R['GET /api/tickets/summary'] = async q => {
     const since = parseInt(q.since, 10) || 0;
