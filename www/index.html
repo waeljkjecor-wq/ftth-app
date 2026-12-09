@@ -223,6 +223,7 @@ function ago(iso) {
 function syncChip() {
   const st = S.status || {}; let cls = 'ok', txt = '', pct = null;
   if (!st.panel) { cls = 'bad'; txt = 'اللوحة غير مربوطة'; }
+  else if (st.syncing && st.quiet) { txt = 'آخر تحديث للقائمة: ' + ago(st.subs_at) + ' · يتحدّث بالخلفية…'; }
   else if (st.syncing) {
     cls = 'busy'; txt = st.sync_msg || 'جاري المزامنة…';
     const m = /(\d+)\s*\/\s*(\d+)/.exec(txt); if (m && +m[2]) pct = Math.min(100, Math.round(+m[1] / +m[2] * 100));
@@ -291,6 +292,11 @@ function subRow(r) {
   return `<a href="#/sub/${enc(r.username)}"><div class="col"><span class="nm">${esc(r.name || '—')}</span>
     <span class="sub"><span class="ltr">${esc(r.username)}</span>${r.fat ? ' · <span class="ltr">' + esc(r.fat) + '</span>' : ''}</span></div>
     <div style="display:flex;align-items:center;gap:8px">${g ? `<span class="rx">${fmtRx(r.rx)}</span>` : `<span class="chip ${statusCls(r.status)}">${esc(statusAr(r.status))}</span>`}${ICON.chev}</div></a>`;
+}
+function serialRow(r) {
+  return `<a href="#/sub/${enc(r.username)}"><div class="col"><span class="nm">${esc(r.name || '—')}</span>
+    <span class="sub"><span class="ltr">${esc(r.serial)}</span> · <span class="ltr">${esc(r.username)}</span>${r.fat ? ' · <span class="ltr">' + esc(r.fat) + '</span>' : ''}</span></div>
+    <div style="display:flex;align-items:center;gap:8px"><span class="chip ${statusCls(r.status)}">${esc(statusAr(r.status))}</span>${ICON.chev}</div></a>`;
 }
 function fatChip(f) {
   return `<a class="pill" href="#/fat/${enc(f.fdt)}/${enc(f.fat)}"><span class="ltr" style="font-weight:600">${esc(f.fat)}</span><span class="sub">${esc(f.fdt)} · ${f.count}</span></a>`;
@@ -362,9 +368,12 @@ async function viewHome() {
       try {
         const r = await api('/api/search?q=' + enc(q));
         if (e.target.value.trim() !== q) return;
+        const none = !r.fats.length && !r.subs.length && !(r.serials || []).length;
         body.innerHTML = (r.fats.length ? `<h2 style="margin:0;font-size:15px;color:var(--muted)">فاتات</h2><div class="chips">${r.fats.map(fatChip).join('')}</div>` : '')
           + (r.subs.length ? `<h2 style="margin:4px 0 0;font-size:15px;color:var(--muted)">مشتركون</h2><div class="card list zebra">${r.subs.map(subRow).join('')}</div>` : '')
-          + (!r.fats.length && !r.subs.length ? '<p class="note">لا توجد نتائج.</p>' : '');
+          + ((r.serials || []).length ? `<h2 style="margin:4px 0 0;font-size:15px;color:var(--muted)">سيريال الجهاز</h2><div class="card list zebra">${r.serials.map(serialRow).join('')}</div>` : '')
+          + (none ? `<p class="note">${r.serial_q ? 'لا يوجد مشترك بهذا السيريال (غير موجود).' : 'لا توجد نتائج.'}</p>` : '')
+          + (r.serial_q && r.serial_known < r.total ? `<p class="note">السيريال مقروء لـ ${r.serial_known} من ${r.total} مشترك. البقية تُقرأ أجهزتهم مع المزامنة.</p>` : '');
       } catch (err) { body.innerHTML = errBox(err); }
     }, 300);
   };
@@ -724,7 +733,11 @@ async function viewAdmin() {
   try { [st, us, lg] = await Promise.all([api('/api/status'), api('/api/users'), api('/api/log')]); }
   catch (e) { app.innerHTML = `<div class="wrap">${topBar('الإدارة', '#/')}${errBox(e)}</div>`; return; }
   S.status = st;
+  const SE = [[10800, 'كل 3 ساعات (الافتراضي)'], [21600, 'كل 6 ساعات'], [3600, 'كل ساعة'], [1800, 'كل 30 دقيقة'], [0, 'يدوي فقط']];
   app.innerHTML = `<div class="wrap">${topBar('الإدارة', '#/')}
+    <div class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2 class="sec-title" style="margin:0">المزامنة التلقائية</h2>
+      <select class="input" id="se">${SE.map(([v, l]) => `<option value="${v}" ${(st.sync_every ?? 10800) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <p class="note" style="margin:0">لا تبدأ مزامنة عند فتح الصفحة. تُحدَّث القائمة فقط عند مرور هذه المدة على آخر تحديث، أو عند الضغط على «تحديث». آخر تحديث: ${esc(ago(st.subs_at))}.</p></div>
     ${(st.accounts || []).map(a => `<div class="card"><h2 class="sec-title">حساب لوحة FTTH ${a.slot}</h2>
       ${a.connected ? `<div class="row"><span class="k">مربوط بحساب</span><span class="v ltr">${esc(a.user)}</span></div>
         <div class="row"><span class="k">المشتركون</span><span class="v">${esc(a.subs)}</span></div>
@@ -759,6 +772,7 @@ async function viewAdmin() {
     try { await post('/api/panel/connect', { slot: pf.dataset.slot, username: pf.querySelector('.pu').value, password: pf.querySelector('.pp').value }); toast('تم الربط، بدأت المزامنة'); viewAdmin(); }
     catch (err) { pf.querySelector('.pe').innerHTML = errBox(err); b.disabled = false; b.textContent = 'ربط'; }
   });
+  $('#se').onchange = async e => { try { await post('/api/sync_settings', { every: +e.target.value }); toast('تم حفظ فاصل المزامنة'); } catch (er) { toast(er.message); } };
   $$('[data-syn]').forEach(b => b.onclick = async () => { await post('/api/sync'); toast('بدأت المزامنة'); });
   $$('[data-dis]').forEach(b => b.onclick = async () => { if (confirm('فصل هذا الحساب؟ ستختفي مشتركوه من التطبيق حتى يُربط من جديد.')) { await post('/api/panel/disconnect', { slot: b.dataset.dis }); viewAdmin(); } });
   if ($('#uf')) $('#uf').onsubmit = async e => {

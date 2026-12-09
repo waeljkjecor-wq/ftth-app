@@ -8,7 +8,8 @@
   'use strict';
 
   const BASE = 'https://admin.ftth.iq/api';
-  const SYNC_EVERY = 30 * 60 * 1000;   // تحديث قائمة المشتركين كل 30 دقيقة (والتطبيق مفتوح)
+  const SYNC_CHOICES = [0, 1800, 3600, 10800, 21600];   // بالثواني، 0 = يدوي فقط
+  const syncEvery = () => { const v = store_.get('sync_every', 10800); return SYNC_CHOICES.includes(v) ? v : 10800; };
   const FAT_DELAY = 350;               // فاصل بين طلبات مزامنة الفاتات (ms)
   const PANEL_PARALLEL = 3;            // أقصى عدد طلبات متزامنة على اللوحة
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0';
@@ -233,11 +234,22 @@
   S.index();
 
   let syncPromise = null, syncTimer = null;
-  function startSync() {
+  function syncDue() {
+    if (!S.subs.length || !S.subs_at) return true;
+    const ev = syncEvery(); if (ev === 0) return false;
+    const t0 = Date.parse(S.subs_at); if (isNaN(t0)) return true;
+    return (Date.now() - t0) / 1000 >= ev;
+  }
+  // force=true: طلب يدوي. بدونه: لا تعمل المزامنة إلا إذا حان موعدها (عمر القائمة)، ويُكمَّل الفات الناقص بصمت.
+  function startSync(force) {
     if (syncPromise || !anyConnected()) return syncPromise;
+    const due = !!force || syncDue();
+    const missing = S.subs.some(s => s.sid && !(s.sid in S.fats));
+    if (!due && !missing) return null;
+    S.quiet = S.subs.length > 0 && !force;
     S.syncing = true;
     syncPromise = (async () => {
-      try { await S.refreshSubs(); ticketsRefresh().catch(() => { }); await S.syncFats(); S.sync_msg = 'آخر مزامنة: ' + nowIso(); }
+      try { if (due) { await S.refreshSubs(); ticketsRefresh().catch(() => { }); } await S.syncFats(); S.sync_msg = 'آخر مزامنة: ' + nowIso(); }
       catch (e) { S.sync_msg = 'توقفت المزامنة: ' + e.message; }
       S.syncing = false; syncPromise = null;
     })();
@@ -245,7 +257,7 @@
   }
   function scheduleSync() {
     if (syncTimer) return;
-    syncTimer = setInterval(() => { startSync(); }, SYNC_EVERY);
+    syncTimer = setInterval(() => { startSync(false); }, 5 * 60 * 1000);   // يفحص كل 5 دقائق هل حان الموعد
     // تجديد جلسات اللوحة دورياً حتى لا تنتهي
     setInterval(() => { for (const p of Object.values(PANELS)) if (p.refresh) p.ensure(true).catch(() => { }); }, 40 * 60 * 1000);
   }
@@ -300,14 +312,14 @@
         panel_user: accts.filter(a => a.user).map(a => a.user).join(', '),
         panel_error: (accts.find(a => a.error) || {}).error || null,
         subs: S.subs.length, subs_at: S.subs_at, fats: Object.keys(S.fats).length,
-        syncing: S.syncing, sync_msg: S.sync_msg,
+        syncing: S.syncing, sync_msg: S.sync_msg, quiet: !!S.quiet, sync_every: syncEvery(),
       },
     };
   };
 
   R['GET /api/search'] = async q => {
     const t = (q.q || '').trim().toLowerCase();
-    if (!t) return { json: { subs: [], fats: [] } };
+    if (!t) return { json: { subs: [], fats: [], serials: [] } };
     const subs = S.subs.filter(s => s.username.toLowerCase().includes(t) || (s.name || '').toLowerCase().includes(t)).slice(0, 25).map(cardRow);
     const groups = new Map();
     for (const f of Object.values(S.fats)) {
@@ -318,7 +330,16 @@
     const fats = [...groups].map(([k, c]) => { const [fdt, fat] = k.split('\u0000'); return { fdt, fat, count: c }; });
     const rank = x => (x.fat.toLowerCase() !== t && x.fat.toLowerCase() !== 'fat' + t) ? 1 : 0;
     fats.sort((a, b) => rank(a) - rank(b) || a.fat.length - b.fat.length || a.fat.localeCompare(b.fat) || a.fdt.localeCompare(b.fdt));
-    return { json: { subs, fats: fats.slice(0, 25) } };
+    const nz = x => String(x || '').toLowerCase().replace(/[\s\-_:]/g, '');
+    const nq = nz(t), serials = [];
+    if (nq.length >= 4) {
+      for (const s of S.subs) {
+        const sr = (S.fats[s.sid] || {}).serial || '';
+        if (sr && nz(sr).includes(nq)) { serials.push({ ...cardRow(s), serial: sr }); if (serials.length >= 25) break; }
+      }
+    }
+    return { json: { subs, fats: fats.slice(0, 25), serials, serial_q: nq.length >= 4,
+      serial_known: Object.values(S.fats).filter(f => f.serial).length, total: S.subs.length } };
   };
 
   R['GET /api/sub'] = async q => {
@@ -501,7 +522,13 @@
     return { json: { open: TK.items.filter(x => x.open).length, seq: TK.seq, alerts: TK.alerts.filter(a => a.seq > since) } };
   };
 
-  R['POST /api/sync'] = async () => { startSync(); return { json: { ok: true } }; };
+  R['POST /api/sync'] = async () => { startSync(true); return { json: { ok: true } }; };
+  R['POST /api/sync_settings'] = async (q, b) => {
+    const v = parseInt(b.every, 10);
+    if (!SYNC_CHOICES.includes(v)) return bad(400, 'قيمة غير صالحة');
+    store_.set('sync_every', v); log('تغيير فاصل المزامنة', v === 0 ? 'يدوي' : (v / 60) + ' دقيقة');
+    return { json: { ok: true, every: v } };
+  };
 
   R['GET /api/fat_options'] = async q => {
     let s = S.byUser[(q.u || '').trim().toLowerCase()];
@@ -546,7 +573,7 @@
     try { await PANELS[slot].login((b.username || '').trim(), b.password || ''); }
     catch (e) { return bad(400, e.message); }
     log('ربط حساب اللوحة ' + slot, PANELS[slot].user);
-    startSync();
+    startSync(true);
     return { json: { ok: true } };
   };
   R['POST /api/panel/disconnect'] = async (q, b) => {
@@ -581,6 +608,6 @@
   Object.assign(R, _wrap);
 
   const api = { call, _S: S, _PANELS: PANELS, _startSync: startSync, _http: http };
-  if (typeof window !== 'undefined') { window.LocalApi = api; setTimeout(() => { scheduleSync(); startSync(); startTickets(); }, 500); }
+  if (typeof window !== 'undefined') { window.LocalApi = api; setTimeout(() => { scheduleSync(); startSync(false); startTickets(); }, 500); }
   if (typeof module !== 'undefined') module.exports = api;
 })();
